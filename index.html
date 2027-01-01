@@ -6831,10 +6831,11 @@ dom.duelExit.addEventListener('click', (e) => { e.stopPropagation(); duelExit();
 
 /* ---------------- 협동 모드 (최대 4인, WebSocket 중계 서버) ---------------- */
 // 같은 방에 최대 4명이 들어가 웨이브를 함께 막는다.
-// 방장 기기가 적·웨이브·아이템을 움직이고, 15Hz로 적 목록을 참가자에게 보낸다.
+// 방장 기기가 적·웨이브·바닥 아이템·폭발 피해를 움직이고 계산하며, 15Hz로 적 목록을 참가자에게 보낸다.
 // 참가자는 적을 화면에만 따라 그려 두고, 자기 총이 맞힌 적의 피해를 방장에게 보내면 방장이 피해를 넣는다.
 // 각자 자기 캐릭터를 움직이고 위치·점프 높이를 20Hz로 서로 보낸다. 쓰러지면 3초 뒤 내 출발 위치에서 다시 일어난다.
-// v1 규칙: 퍽 선택·무기 해금·C4·아이템 줍기는 방장만 쓴다. 참가자는 적이 가까이 붙으면 0.5초마다 조금씩 다친다.
+// 사람마다 따로: 체력, 탄약·장전, 든 무기와 해금, 퍽, 점수·처치 수, C4 수량·설치한 C4, 주운 아이템 효과.
+// 함께 씀: 적·보스, 웨이브·스테이지, 경기장, 바닥에 떨어진 아이템.
 const COOP = {
   on: false,       // 협동 경기 중인지
   host: false,     // 내가 방장인지(0번 자리)
@@ -6846,7 +6847,7 @@ const COOP = {
   remotes: {},     // pid -> 상대 아바타 { group, hits, mats, x, y, z, tx, ty, tz, yw, tyw }
   ghosts: {},      // uid -> 손님 화면의 적 미러 { e, kind, boss, tx, tz, trot }
   sendT: 0, snapT: 0, deadT: 0, hurtT: 0, hostT: 0, uid: 0,
-  hostWave: 1, hostScore: 0, hostEnemies: 0,
+  hostWave: 1, hostEnemies: 0,
   waitTimer: 0, hbTimer: 0,
   // 협동 C4: 수량(state.c4)과 설치한 C4는 사람마다 따로다.
   myBomb: null,    // 참가자: 내가 설치한 C4 위치 { x, z }
@@ -7088,7 +7089,6 @@ function coopApplySnapshot(msg) {
       coopGuestUnlocks(msg.w);
     }
   }
-  COOP.hostScore = msg.sc || 0;
   const list = msg.list || [];
   COOP.hostEnemies = list.length;
   const seen = {};
@@ -7134,7 +7134,7 @@ function coopBegin() {
   if (!COOP.hbTimer) {
     COOP.hbTimer = setInterval(() => { if (COOP.on && COOP.host) coopSend({ t: 'hb' }); }, 1000);
   }
-  COOP.hostWave = 1; COOP.hostScore = 0; COOP.hostEnemies = 0; COOP.perkTxt = '';
+  COOP.hostWave = 1; COOP.hostEnemies = 0; COOP.perkTxt = '';
   for (const k in COOP.ghosts) coopRemoveGhost(k);
 
   // 내 출발 위치(내 자리 번호 기준).
@@ -8249,7 +8249,7 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = '2c87d1d3';
+const APP_VER = '85d28c70';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.1 (시험판)', d: '2027년 1월 1일', b: [
