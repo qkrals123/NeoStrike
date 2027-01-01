@@ -252,6 +252,18 @@
   #keyEditTitle{font-size:20px;font-weight:800;letter-spacing:.22em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
   #keyEditSub{max-width:min(440px,88vw);font-size:11px;line-height:1.6;color:rgba(234,244,255,.65);}
 
+  /* 1대1 대전: 방 코드를 주고받는 화면과 결과 화면 */
+  #duelScreen{gap:10px;}
+  #duelTitle{font-size:20px;font-weight:800;letter-spacing:.2em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
+  #duelSub{max-width:min(480px,88vw);font-size:11px;line-height:1.65;color:rgba(234,244,255,.68);word-break:keep-all;}
+  #duelStep{font-size:13px;font-weight:700;color:#ffe9a8;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
+  #duelCode{width:min(480px,90vw);height:84px;font-size:10px;line-height:1.4;font-family:Consolas,Menlo,monospace;background:#0a121e;color:#bfeaff;
+    border:1px solid rgba(56,232,255,.35);border-radius:10px;padding:8px;resize:none;pointer-events:auto;user-select:all;
+    -webkit-user-select:all;touch-action:manipulation;}
+  #duelMsg{font-size:12px;color:#9fe8ff;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
+  #duelEndTitle{font-size:clamp(26px,7vw,44px);font-weight:900;letter-spacing:.14em;color:#ffe9a8;text-shadow:0 0 22px rgba(255,201,60,.5);}
+  #duelEndText{font-size:14px;color:rgba(234,244,255,.85);}
+
   /* ---------- 화면 (시작·게임 오버·승리·퍽 선택·메뉴 등) ---------- */
   .screen{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:14px;text-align:center;padding:26px;
@@ -508,10 +520,38 @@
   <button class="btn ghost hide" id="newRun">새로 시작</button>
   <div class="best" id="startBest">최고 점수 0</div>
   <div class="best hide" id="saveInfo"></div>
+  <button class="btn ghost" id="duelBtn">1대1 대전</button>
   <button class="btn ghost" id="startSettings">설정</button>
   <button class="btn ghost" id="enemyGuideBtn">적 설명</button>
   <button class="btn ghost" id="achBtn">도전과제</button>
   <button class="btn ghost" id="updateBtn">업데이트 노트<span class="newTag">NEW</span></button>
+</div>
+
+<!-- 1대1 대전 연결 화면: 방 만들기·참가하기, 연결 코드 복사·붙여넣기 -->
+<div class="screen hidden" id="duelScreen">
+  <div id="duelTitle">1대1 대전</div>
+  <div id="duelSub">서버 없이 두 기기를 직접 연결합니다. 같은 와이파이(같은 인터넷)에 있는 두 기기에서 각각 이 화면을 여세요.<br>
+    방장이 [방 만들기] → 생긴 방 코드를 복사해 상대에게 전송 → 상대가 방 코드를 붙여넣고 [참가하기] → 생긴 답장 코드를 복사해 방장에게 전송 → 방장이 답장 코드를 붙여넣고 [코드 확인]을 누르면 시작합니다.</div>
+  <div id="duelStep">방 만들기 또는 참가하기를 고르세요.</div>
+  <textarea id="duelCode" spellcheck="false" placeholder="여기에 연결 코드를 붙여넣으세요 (방 코드 / 답장 코드)"></textarea>
+  <div id="duelMsg"></div>
+  <div class="ebtns">
+    <button class="btn" id="duelCopy">코드 복사</button>
+    <button class="btn" id="duelAccept">코드 확인</button>
+  </div>
+  <div class="ebtns">
+    <button class="btn ghost" id="duelHost">방 만들기</button>
+    <button class="btn ghost" id="duelJoin">참가하기</button>
+    <button class="btn ghost" id="duelClose">닫기</button>
+  </div>
+</div>
+
+<!-- 1대1 결과 화면: 승리·패배·무승부와 다시 하기 -->
+<div class="screen hidden" id="duelEndScreen">
+  <div id="duelEndTitle">승리!</div>
+  <div id="duelEndText"></div>
+  <button class="btn" id="duelAgain">다시 하기</button>
+  <button class="btn ghost" id="duelExit">나가기</button>
 </div>
 
 <!-- 게임 오버 화면: 점수·웨이브·처치 수와 최고 점수 -->
@@ -1694,7 +1734,7 @@ function weaponList() {
 // 분류 키(1·2·3): 그 분류의 첫 무기로 바꾼다.
 // 이미 그 분류의 무기를 들고 있으면 그 분류의 다음 무기로 넘어간다(무기가 하나뿐이면 그대로).
 function pickCategory(i) {
-  if (!state.running || state.paused || asNow > 0) return;
+  if (!state.running || state.paused || asNow > 0 || DUEL.on) return;
   const cat = WEAPON_CATS[i];
   if (!cat) return;
   const list = cat.list.filter(weaponUnlocked);
@@ -1755,6 +1795,9 @@ const dom = {
   updates: $('updateScreen'), updateBody: $('updateBody'), startUpdate: $('updateBtn'), menuUpdate: $('menuUpdate'), updateClose: $('updateClose'), newTags: document.querySelectorAll('.newTag'),
   overScore: $('overScore'), overWave: $('overWave'), overKills: $('overKills'),
   startBtn: $('startBtn'), retryBtn: $('retryBtn'),
+  duelBtn: $('duelBtn'), duel: $('duelScreen'), duelStep: $('duelStep'), duelCode: $('duelCode'), duelMsg: $('duelMsg'),
+  duelCopy: $('duelCopy'), duelAccept: $('duelAccept'), duelHost: $('duelHost'), duelJoin: $('duelJoin'), duelClose: $('duelClose'),
+  duelEnd: $('duelEndScreen'), duelEndTitle: $('duelEndTitle'), duelEndText: $('duelEndText'), duelAgain: $('duelAgain'), duelExit: $('duelExit'),
   settings: $('settingsScreen'), settingsBtn: $('settingsBtn'), startSettings: $('startSettings'),
   settingsClose: $('settingsClose'), sensRange: $('sensRange'), sensVal: $('sensVal'),
   btnLayoutOpen: $('btnLayoutOpen'), btnLayoutVal: $('btnLayoutVal'),
@@ -4760,6 +4803,8 @@ function fireWeapon() {
   let firstEnd = null;
   let anyHit = false;
   let firstHead = false;
+  // 1대1 대전에서 상대에게 준 피해(탄알 묶음이 끝나면 한 번에 보낸다).
+  let foeDmg = 0, foeHead = false;
 
   for (let i = 0; i < pelletCount; i++) {
     const dir = base.clone();
@@ -4809,17 +4854,43 @@ function fireWeapon() {
     const endPoint = origin.clone().addScaledVector(dir, range);
     let hitEnemy = null;
     let hitPart = 'body';
+    let hitFoe = null;
+    let bestD = Infinity;
     const nearestBlock = blockHits.length ? blockHits[0] : null;
-    if (enemyHits.length && (!nearestBlock || enemyHits[0].distance < nearestBlock.distance)) {
+    if (nearestBlock) {
+      bestD = nearestBlock.distance;
+      endPoint.copy(nearestBlock.point);
+    }
+    if (enemyHits.length && enemyHits[0].distance < bestD) {
+      bestD = enemyHits[0].distance;
       hitEnemy = enemyHits[0].object.userData.enemy;
       hitPart = enemyHits[0].object.userData.part;
       endPoint.copy(enemyHits[0].point);
-    } else if (nearestBlock) {
-      endPoint.copy(nearestBlock.point);
+    }
+    // 1대1 대전: 상대 아바타도 적과 같은 방식으로 맞힌다(가장 가까운 것 하나만).
+    if (DUEL.on && DUEL.remote) {
+      const foeHits = raycaster.intersectObjects(DUEL.remote.hits, false);
+      if (foeHits.length && foeHits[0].distance < bestD) {
+        bestD = foeHits[0].distance;
+        hitFoe = foeHits[0];
+        hitEnemy = null;
+        endPoint.copy(foeHits[0].point);
+      }
     }
 
     if (!flame && i < 3) spawnTracer(mpos, endPoint);
     if (!firstEnd) firstEnd = endPoint;
+
+    if (hitFoe) {
+      let dmg = w.damage * stats.dmg[key];
+      const foeHeadShot = hitFoe.object.userData.part === 'head';
+      if (foeHeadShot) dmg *= w.headMul * stats.head;
+      if (shotgun) dmg *= Math.max(0.5, 1 - origin.distanceTo(endPoint) / 34);
+      foeDmg += dmg;
+      if (foeHeadShot) foeHead = true;
+      anyHit = true;
+      if (foeHeadShot) firstHead = true;
+    }
 
     if (hitEnemy) {
       let dmg = w.damage * stats.dmg[key];
@@ -4833,6 +4904,9 @@ function fireWeapon() {
       if (hitPart === 'head') firstHead = true;
     }
   }
+
+  // 상대 명중을 한 번에 보낸다.
+  if (foeDmg > 0) duelHitRemote(foeDmg, foeHead);
 
   let headKill = false;
   hitsByEnemy.forEach((rec, e) => {
@@ -4927,6 +5001,7 @@ function selectWeapon(w) {
 
 // 지금 무기의 다음 무기로 바꾼다.
 function switchWeapon() {
+  if (DUEL.on) return;
   const list = weaponList();
   const i = list.indexOf(state.weapon);
   selectWeapon(list[(i + 1) % list.length]);
@@ -5004,6 +5079,13 @@ function updateHealth() {
 
 // 점수·웨이브·다음 퍽까지 남은 처치 수를 갱신한다.
 function updateStats() {
+  if (DUEL.on) {
+    if (DUEL.myKills !== shownScore) { shownScore = DUEL.myKills; dom.score.textContent = DUEL.myKills; }
+    if (DUEL.foeKills !== shownWave) { shownWave = DUEL.foeKills; dom.wave.textContent = DUEL.foeKills; }
+    const sec = Math.max(0, Math.ceil(DUEL.timeLeft));
+    if (sec !== shownPerkLeft) { shownPerkLeft = sec; dom.perkLeft.textContent = '남은 시간 ' + sec + '초'; }
+    return;
+  }
   if (state.score !== shownScore) { shownScore = state.score; dom.score.textContent = state.score; }
   if (state.wave !== shownWave) { shownWave = state.wave; dom.wave.textContent = state.wave; }
   const left = Math.max(0, state.nextPerkAt - state.totalKills);
@@ -5028,7 +5110,7 @@ function updateWeaponUI() {
   const list = weaponList();
   const i = list.indexOf(state.weapon);
   const next = list[(i + 1) % list.length];
-  dom.switchLabel.textContent = WEAPONS[next].name;
+  dom.switchLabel.textContent = DUEL.on ? '고정' : WEAPONS[next].name;
   dom.fire.classList.toggle('kn', state.weapon === 'knife');
 }
 
@@ -5891,7 +5973,7 @@ function updateGear() {
 
 // C 키 / C4 버튼: 설치된 C4가 없으면 설치 시작, 있으면 폭파.
 function c4Action() {
-  if (!state.running || state.paused) return;
+  if (!state.running || state.paused || DUEL.on) return;
   if (c4Bomb) { triggerDetonate(); return; }
   startPlant();
 }
@@ -6118,13 +6200,18 @@ function tick() {
       if (state.comboT <= 0) { state.combo = 0; dom.comboBox.classList.remove('on'); }
     }
 
-    updateEnemies(dt);
-    updateProjectiles(dt);
-    updateGrenades(dt);
-    updatePickups(dt);
-    updateC4(dt);
-    updateHazards(dt);
-    updateDifficulty(dt);
+    if (DUEL.on) {
+      // 대전: 상대 아바타와 주고받기만 갱신한다(적·아이템·위험 지대 없음).
+      updateDuel(dt);
+    } else {
+      updateEnemies(dt);
+      updateProjectiles(dt);
+      updateGrenades(dt);
+      updatePickups(dt);
+      updateC4(dt);
+      updateHazards(dt);
+      updateDifficulty(dt);
+    }
     updateBossBar();
 
     if (state.hp < stats.maxHp) updateHealth();
@@ -6156,6 +6243,511 @@ function tick() {
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
+
+/* ---------------- 1대1 대전 (WebRTC 직접 연결) ---------------- */
+// 서버 없이 두 브라우저를 WebRTC 데이터 채널로 직접 연결해 1대1로 싸운다.
+// 연결 방법: 방장이 방 코드(offer)를 만들어 상대에게 보내고, 상대가 답장 코드(answer)를 돌려주면 연결된다.
+// 규칙: 소총 고정·예비 탄약 무한, 먼저 10킬 또는 3분이 지나면 점수 높은 쪽 승리. 적·아이템·위험 지대는 없다.
+// 판정: 맞은 사람의 기기가 자기 체력을 줄이고, 죽으면 {t:'dead'}를 보낸다. 쏜 사람은 그 메시지를 받아 킬 수를 올린다.
+const DUEL = {
+  on: false,       // 대전 경기 중인지
+  host: false,     // 내가 방장인지(방장은 남쪽, 참가자는 북쪽에서 시작)
+  pc: null,        // RTCPeerConnection
+  ch: null,        // 연결된 데이터 채널
+  stage: 'idle',   // idle | hostWait | guestWait | connecting | live
+  myKills: 0, foeKills: 0, deaths: 0,
+  timeLeft: 180, dur: 180, winKills: 10,
+  ended: false, sendT: 0,
+  remote: null,    // 상대 아바타 { group, hits, mats, x, z, tx, tz, yw, tyw }
+  hint0: '',
+};
+let duelHintSaved = false;
+// 연결을 시도한 뒤 이 시간(20초) 안에 붙지 않으면 실패로 안내한다.
+let duelConnectTimer = 0;
+
+// 연결 코드로 바꾸고 되돌리는 도우미(UTF-8을 거쳐 base64로 만든다).
+function duelEncode(desc) { return btoa(unescape(encodeURIComponent(JSON.stringify(desc)))); }
+function duelDecode(code) { return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
+
+// 연결 화면의 안내 문구를 바꾼다.
+function setDuelMsg(text) { dom.duelMsg.textContent = text; }
+
+// 상대 아바타(내 총과 구분되는 하늘색 블록 인간)를 만든다. 판이 끝나도 남겨 두고 다시 하기에서 재사용한다.
+function duelMakeRemote() {
+  if (DUEL.remote) return;
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x39c5ff, emissive: 0x0b3550 });
+  const armorMat = new THREE.MeshLambertMaterial({ color: 0xd9fbff, emissive: 0x2a6f8a });
+  const legL = new THREE.Mesh(GEO.leg, bodyMat); legL.position.set(-0.19, 0.43, 0);
+  const legR = new THREE.Mesh(GEO.leg, bodyMat); legR.position.set(0.19, 0.43, 0);
+  const torso = new THREE.Mesh(GEO.torso, armorMat); torso.position.set(0, 1.22, 0);
+  const shoulder = new THREE.Mesh(GEO.shoulder, bodyMat); shoulder.position.set(0, 1.55, 0);
+  const head = new THREE.Mesh(GEO.head, armorMat); head.position.set(0, 1.86, 0);
+  const visor = new THREE.Mesh(GEO.visor, EYE_MAT); visor.position.set(0, 1.88, 0.215);
+  const armL = new THREE.Mesh(GEO.arm, bodyMat); armL.position.set(-0.42, 1.25, 0.02);
+  const armR = new THREE.Mesh(GEO.arm, bodyMat); armR.position.set(0.42, 1.25, 0.05);
+  const gun = new THREE.Mesh(GEO.gun, armorMat); gun.position.set(0.3, 1.05, 0.32);
+  group.add(legL, legR, torso, shoulder, head, visor, armL, armR, gun);
+  // 총알 판정 상자: 적과 같은 방식으로 몸통·머리를 따로 둔다.
+  const hitBody = new THREE.Mesh(GEO.hitBody, HIT_MAT); hitBody.position.y = 1.05; hitBody.userData = { part: 'body' };
+  const hitHead = new THREE.Mesh(GEO.hitHead, HIT_MAT); hitHead.position.y = 1.9; hitHead.userData = { part: 'head' };
+  group.add(hitBody, hitHead);
+  scene.add(group);
+  DUEL.remote = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: 0, z: 10, tx: 0, tz: 10, yw: 0, tyw: 0 };
+}
+
+// 상대 아바타를 무대에서 치운다.
+function duelRemoveRemote() {
+  const R = DUEL.remote;
+  if (!R) return;
+  scene.remove(R.group);
+  for (const m of R.mats) m.dispose();
+  DUEL.remote = null;
+}
+
+// 상대에게 메시지를 보낸다(연결이 안 됐으면 조용히 넘어간다).
+function duelSend(msg) {
+  const ch = DUEL.ch;
+  if (!ch || ch.readyState !== 'open') return;
+  try { ch.send(JSON.stringify(msg)); } catch (e) { /* 보내지 못한 위치는 다음 번 것에 맡긴다 */ }
+}
+
+// 상대에게 맞혔을 때: 피해량을 보내고 내 화면에 명중 표시를 낸다.
+function duelHitRemote(dmg, head) {
+  duelSend({ t: 'hit', d: Math.max(1, Math.round(dmg)) });
+  showHitmark(head);
+  if (head) audio.head(); else audio.hit();
+}
+
+// 상대에게 맞았을 때: 내 체력을 줄이고, 0이 되면 죽었다고 알린 뒤 내 쪽 출발 위치로 돌아간다.
+function duelDamage(dmg, src) {
+  if (DUEL.ended || !state.running) return;
+  state.hp = Math.max(0, state.hp - dmg);
+  state.lastDamage = state.time;
+  showDmgDir(src);
+  audio.hurt();
+  dom.dmgFlash.style.opacity = '0.8';
+  updateHealth();
+  if (state.hp <= 0) duelDie();
+}
+function duelDie() {
+  duelSend({ t: 'dead' });
+  DUEL.deaths++;
+  const side = DUEL.host ? -1 : 1;
+  player.pos.set(0, 0, 10 * side);
+  relocate(player.pos, CFG.player.radius);
+  player.yaw = side < 0 ? Math.PI : 0;
+  player.pitch = 0; player.vy = 0; player.y = 0;
+  state.hp = stats.maxHp;
+  state.lastDamage = -99;
+  state.reloading = 0;
+  state.ammo = magSize('rifle');
+  state.fireCd = 0.7;
+  updateHealth();
+  updateAmmo();
+  showBanner('다시 출격!');
+  // 새 위치를 바로 알려 상대 화면의 내 아바타도 그 자리로 옮긴다.
+  duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+}
+
+// 상대가 보낸 메시지 처리.
+// s=위치·시선·킬 수, hit=피해, dead=상대가 죽음, again=다시 하기.
+function duelRecv(msg) {
+  if (!msg || typeof msg !== 'object') return;
+  const R = DUEL.remote;
+  if (msg.t === 's' && R) {
+    const jump = Math.hypot(msg.x - R.tx, msg.z - R.tz) > 8;
+    // 위치가 갑자기 크게 바뀌면(다시 출격) 보간하지 않고 바로 옮긴다.
+    if (jump) { R.x = msg.x; R.z = msg.z; }
+    R.tx = msg.x; R.tz = msg.z; R.tyw = msg.yw;
+    if (msg.k > DUEL.foeKills) {
+      DUEL.foeKills = msg.k;
+      if (!DUEL.ended && DUEL.foeKills >= DUEL.winKills) duelEnd('lose');
+    }
+  } else if (msg.t === 'hit') {
+    if (R) duelDamage(msg.d, { x: R.x, z: R.z });
+  } else if (msg.t === 'dead') {
+    if (DUEL.ended) return;
+    DUEL.myKills++;
+    audio.hit();
+    if (DUEL.myKills >= DUEL.winKills) duelEnd('win');
+    else showBanner('처치! ' + DUEL.myKills + ' / ' + DUEL.winKills);
+  } else if (msg.t === 'again') {
+    if (DUEL.on) startDuelMatch();
+  }
+}
+
+// 대전 한 판을 끝내고 결과 화면을 띄운다. result: win | lose | draw | foeLeft
+function duelEnd(result) {
+  if (DUEL.ended) return;
+  DUEL.ended = true;
+  state.running = false;
+  state.paused = false;
+  document.body.classList.remove('playing');
+  shootHeld = false;
+  meleeHold = null;
+  endStick();
+  dom.fire.classList.remove('on');
+  dom.duelEndTitle.textContent = result === 'win' ? '승리!' : result === 'lose' ? '패배' : result === 'draw' ? '무승부' : '상대가 나갔습니다';
+  dom.duelEndText.textContent = '내 킬 ' + DUEL.myKills + ' · 상대 킬 ' + DUEL.foeKills + (result === 'foeLeft' ? ' · 상대가 연결을 끊었습니다' : '');
+  // 상대가 나갔으면 다시 하기를 할 수 없다.
+  dom.duelAgain.classList.toggle('hide', result === 'foeLeft');
+  dom.duelEnd.classList.remove('hidden');
+  if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
+}
+
+// 대전을 완전히 끝내고 시작 화면으로 돌아간다.
+function duelExit() {
+  duelResetLink();
+  DUEL.on = false;
+  DUEL.ended = false;
+  DUEL.myKills = 0;
+  DUEL.foeKills = 0;
+  duelRemoveRemote();
+  state.running = false;
+  state.paused = false;
+  document.body.classList.remove('playing');
+  shootHeld = false;
+  endStick();
+  dom.fire.classList.remove('on');
+  dom.duelEnd.classList.add('hidden');
+  dom.duel.classList.add('hidden');
+  dom.start.classList.remove('hidden');
+  duelHudLabels(false);
+  if (duelHintSaved) { dom.hint.textContent = DUEL.hint0; hintTimer = 0; dom.hint.style.opacity = '0'; }
+  clearURL();
+  shownHP = shownScore = shownWave = shownAmmo = -1;
+  shownWeapon = '';
+  shownPerkLeft = -1;
+  dom.perkLeft.textContent = '퍽까지 ' + Math.max(0, state.nextPerkAt - state.totalKills);
+  updateHealth();
+  updateAmmo();
+  updateWeaponUI();
+  updateStats();
+  showStartUI(pendingSave);
+  if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
+}
+
+// 대전 중에는 HUD의 점수 칸을 '내 킬'·'상대 킬'로, 최고 점수 칸을 숨긴다. 끝나면 원래대로 되돌린다.
+function duelHudLabels(on) {
+  const sp = dom.statsPanel.querySelectorAll('.line span');
+  if (sp.length >= 2) {
+    sp[0].textContent = on ? '내 킬' : 'SCORE';
+    sp[1].textContent = on ? '상대 킬' : 'WAVE';
+  }
+  dom.best.classList.toggle('hide', on);
+}
+
+// 대전 경기를 시작한다(처음이거나 다시 하기). resetRun으로 판을 비운 뒤 적·아이템·위험 지대를 치운다.
+function startDuelMatch() {
+  audio.init();
+  dom.duelEnd.classList.add('hidden');
+  resetRun();
+  // 대전에는 적·아이템·위험 지대가 없다. 남은 것을 모두 치운다.
+  for (let i = 0; i < enemies.length; i++) {
+    scene.remove(enemies[i].group);
+    enemies[i].mats.forEach((m) => m.dispose());
+  }
+  enemies.length = 0;
+  enemyHitboxes.length = 0;
+  for (let i = 0; i < pickups.length; i++) scene.remove(pickups[i].group);
+  pickups.length = 0;
+  clearHazards();
+
+  DUEL.on = true;
+  DUEL.ended = false;
+  DUEL.myKills = 0;
+  DUEL.foeKills = 0;
+  DUEL.deaths = 0;
+  DUEL.timeLeft = DUEL.dur;
+  DUEL.sendT = 0;
+
+  // 대전 규칙: 소총만 쓰고 예비 탄약은 무한이다.
+  state.weapon = 'rifle';
+  for (const k in gunModels) gunModels[k].group.visible = k === 'rifle';
+  state.reloading = 0;
+  state.ammo = magSize('rifle');
+  state.stored.rifle = 9999;
+  state.hp = stats.maxHp;
+  state.lastDamage = -99;
+  state.score = 0;
+  state.wave = 1;
+  state.totalKills = 0;
+  shownHP = -1;
+  shownScore = -1;
+  shownWave = -1;
+  shownAmmo = -1;
+  shownWeapon = '';
+  shownPerkLeft = -1;
+
+  // 출발 위치: 방장은 남쪽(0,-10), 참가자는 북쪽(0,10).
+  const side = DUEL.host ? -1 : 1;
+  player.pos.set(0, 0, 10 * side);
+  relocate(player.pos, CFG.player.radius);
+  player.yaw = side < 0 ? Math.PI : 0;
+  player.pitch = 0;
+  player.vy = 0;
+  player.y = 0;
+  player.bob = 0;
+
+  // 상대 아바타는 반대쪽 출발 위치에 둔다.
+  duelMakeRemote();
+  const R = DUEL.remote;
+  R.x = R.tx = 0;
+  R.z = R.tz = -10 * side;
+  R.yw = R.tyw = side < 0 ? 0 : Math.PI;
+  R.group.position.set(R.x, 0, R.z);
+  R.group.rotation.y = R.yw + Math.PI;
+
+  duelHudLabels(true);
+  updateHealth();
+  updateAmmo();
+  updateWeaponUI();
+  updateStats();
+
+  startRun();
+  clearURL();
+  dom.hint.textContent = '1대1 대전 · 소총 고정 · 먼저 ' + DUEL.winKills + '킬 또는 ' + Math.round(DUEL.dur / 60) + '분 뒤 점수 높은 쪽 승리 · Q·무기 교체·C4 사용 불가';
+  dom.hint.style.opacity = '1';
+  hintTimer = 8;
+  showBanner('1대1 시작!');
+}
+
+// 대전 한 프레임 처리: 상대 아바타 보간, 내 위치 20Hz 전송, 남은 시간과 승패 확인.
+function updateDuel(dt) {
+  const R = DUEL.remote;
+  if (R) {
+    const k = Math.min(1, dt * 14);
+    R.x += (R.tx - R.x) * k;
+    R.z += (R.tz - R.z) * k;
+    const dy = Math.atan2(Math.sin(R.tyw - R.yw), Math.cos(R.tyw - R.yw));
+    R.yw += dy * Math.min(1, dt * 16);
+    R.group.position.set(R.x, 0, R.z);
+    R.group.rotation.y = R.yw + Math.PI;
+  }
+  if (DUEL.ended) return;
+  DUEL.timeLeft -= dt;
+  DUEL.sendT -= dt;
+  if (DUEL.sendT <= 0) {
+    DUEL.sendT = 0.05;
+    duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+  }
+  if (DUEL.foeKills >= DUEL.winKills) { duelEnd('lose'); return; }
+  if (DUEL.timeLeft <= 0) {
+    if (DUEL.myKills === DUEL.foeKills) duelEnd('draw');
+    else duelEnd(DUEL.myKills > DUEL.foeKills ? 'win' : 'lose');
+  }
+}
+
+// ---------- 연결 준비(WebRTC) ----------
+// 이전 연결을 조용히 닫는다(닫기 때문에 생기는 이벤트는 무시).
+function duelResetLink() {
+  const ch = DUEL.ch, pc = DUEL.pc;
+  clearTimeout(duelConnectTimer);
+  duelConnectTimer = 0;
+  DUEL.ch = null;
+  DUEL.pc = null;
+  DUEL.stage = 'idle';
+  if (ch) {
+    ch.onopen = ch.onmessage = ch.onclose = null;
+    try { ch.close(); } catch (e) { /* 이미 닫힘 */ }
+  }
+  if (pc) {
+    pc.ondatachannel = pc.onconnectionstatechange = pc.onicegatheringstatechange = null;
+    try { pc.close(); } catch (e) { /* 이미 닫힘 */ }
+  }
+}
+
+// 새 연결을 만든다. STUN 서버는 내 공인 주소를 알아내는 데만 쓰고, 게임 데이터는 두 기기 사이로만 간다.
+function duelNewPc() {
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+  pc.onconnectionstatechange = () => {
+    if (DUEL.pc !== pc) return;
+    if (pc.connectionState === 'failed') duelLinkLost('연결이 끊겼습니다. 코드를 새로 만들어 다시 연결하세요.');
+  };
+  return pc;
+}
+
+// 연결이 끊겼을 때: 경기 중이면 상대가 나간 것으로 처리하고, 연결 준비 중이면 안내만 한다.
+function duelLinkLost(text) {
+  if (DUEL.on) { duelEnd('foeLeft'); return; }
+  if (DUEL.stage !== 'idle') {
+    duelResetLink();
+    dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
+    setDuelMsg(text);
+  }
+}
+
+// 데이터 채널에 상대 메시지 처리와 연결 성공 처리를 붙인다.
+function duelBindChannel(ch) {
+  DUEL.ch = ch;
+  ch.onopen = () => {
+    if (DUEL.ch !== ch) return;
+    clearTimeout(duelConnectTimer);
+    duelConnectTimer = 0;
+    DUEL.stage = 'live';
+    setDuelMsg('연결됐습니다.');
+    dom.duel.classList.add('hidden');
+    startDuelMatch();
+  };
+  ch.onmessage = (e) => { try { duelRecv(JSON.parse(e.data)); } catch (err) { /* 망가진 메시지는 무시 */ } };
+  ch.onclose = () => {
+    if (DUEL.ch !== ch) return;
+    DUEL.ch = null;
+    if (DUEL.on) duelEnd('foeLeft');
+    else duelLinkLost('상대가 연결을 닫았습니다. 처음부터 다시 시도하세요.');
+  };
+  // 이미 열린 채널로 전달받은 경우에는 onopen이 다시 오지 않으므로 직접 부른다.
+  if (ch.readyState === 'open') ch.onopen();
+}
+
+// 주소 후보(ICE)를 다 모을 때까지 기다린다. 4.5초 안에 다 모이지 않아도 지금까지 모인 것으로 진행한다.
+function duelWaitIce(pc) {
+  return new Promise((res) => {
+    if (pc.iceGatheringState === 'complete') { res(); return; }
+    const done = () => { pc.onicegatheringstatechange = null; res(); };
+    const t = setTimeout(done, 4500);
+    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); done(); } };
+  });
+}
+
+// 방장: 방 코드(offer)를 만든다.
+async function duelCreateRoom() {
+  if (!window.RTCPeerConnection) { setDuelMsg('이 브라우저는 직접 연결을 지원하지 않습니다.'); return; }
+  duelResetLink();
+  DUEL.host = true;
+  const pc = duelNewPc();
+  DUEL.pc = pc;
+  duelBindChannel(pc.createDataChannel('game'));
+  dom.duelStep.textContent = '코드를 만드는 중…';
+  setDuelMsg('');
+  try {
+    await pc.setLocalDescription(await pc.createOffer());
+    await duelWaitIce(pc);
+  } catch (e) {
+    if (DUEL.pc === pc) duelLinkLost('방을 만들지 못했습니다. 다시 시도하세요.');
+    return;
+  }
+  if (DUEL.pc !== pc) return;
+  DUEL.stage = 'hostWait';
+  dom.duelCode.value = duelEncode(pc.localDescription);
+  dom.duelStep.textContent = '1단계: 방 코드가 생겼습니다. [코드 복사]로 복사해 상대에게 보내세요.';
+  setDuelMsg('상대가 보낸 답장 코드를 붙여넣고 [코드 확인]을 누르면 시작합니다.');
+}
+
+// 상대: 방 코드(offer)를 넣고 답장 코드(answer)를 만든다.
+async function duelJoinRoom() {
+  if (!window.RTCPeerConnection) { setDuelMsg('이 브라우저는 직접 연결을 지원하지 않습니다.'); return; }
+  const code = dom.duelCode.value.trim();
+  if (!code) { setDuelMsg('상대가 만든 방 코드를 먼저 붙여넣으세요.'); return; }
+  let desc = null;
+  try { desc = duelDecode(code); } catch (e) { desc = null; }
+  if (!desc || desc.type !== 'offer') { setDuelMsg('방 코드가 아니거나 깨졌습니다. 상대가 만든 방 코드를 빠짐없이 붙여넣으세요.'); return; }
+  duelResetLink();
+  DUEL.host = false;
+  const pc = duelNewPc();
+  DUEL.pc = pc;
+  pc.ondatachannel = (e) => duelBindChannel(e.channel);
+  dom.duelStep.textContent = '답장 코드를 만드는 중…';
+  setDuelMsg('');
+  try {
+    await pc.setRemoteDescription(desc);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await duelWaitIce(pc);
+  } catch (e) {
+    if (DUEL.pc === pc) duelLinkLost('연결에 실패했습니다. 방 코드를 새로 받아 다시 시도하세요.');
+    return;
+  }
+  if (DUEL.pc !== pc) return;
+  DUEL.stage = 'guestWait';
+  dom.duelCode.value = duelEncode(pc.localDescription);
+  dom.duelStep.textContent = '2단계: 답장 코드가 생겼습니다. [코드 복사]로 복사해 방장에게 보내세요.';
+  setDuelMsg('방장이 답장 코드를 넣으면 자동으로 시작합니다.');
+}
+
+// 방장: 상대가 보낸 답장 코드(answer)를 넣어 연결을 마무리한다.
+async function duelAcceptAnswer() {
+  if (DUEL.stage === 'guestWait') { setDuelMsg('답장 코드를 복사해 방장에게 보내세요. 방장이 코드를 넣으면 시작합니다.'); return; }
+  if (DUEL.stage !== 'hostWait' || !DUEL.pc) { setDuelMsg('먼저 [방 만들기](방장) 또는 [참가하기](상대)를 누르세요.'); return; }
+  const code = dom.duelCode.value.trim();
+  let desc = null;
+  try { desc = duelDecode(code); } catch (e) { desc = null; }
+  if (!desc || desc.type !== 'answer') { setDuelMsg('답장 코드가 아닙니다. 상대가 보낸 답장 코드를 빠짐없이 붙여넣으세요.'); return; }
+  const pc = DUEL.pc;
+  DUEL.stage = 'connecting';
+  dom.duelStep.textContent = '연결하는 중…';
+  setDuelMsg('');
+  try {
+    await pc.setRemoteDescription(desc);
+  } catch (e) {
+    if (DUEL.pc === pc) {
+      DUEL.stage = 'hostWait';
+      dom.duelStep.textContent = '1단계: 방 코드가 생겼습니다. [코드 복사]로 복사해 상대에게 보내세요.';
+      setDuelMsg('답장 코드를 넣지 못했습니다. 코드를 새로 받아 다시 시도하세요.');
+    }
+    return;
+  }
+  // 20초 안에 연결되지 않으면(잘못된 코드, 연결을 막는 와이파이 등) 실패로 안내한다.
+  clearTimeout(duelConnectTimer);
+  duelConnectTimer = setTimeout(() => {
+    if (DUEL.pc !== pc || DUEL.stage !== 'connecting' || DUEL.on) return;
+    duelResetLink();
+    dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
+    setDuelMsg('연결되지 않았습니다. 두 기기가 같은 와이파이인지 확인하고, 코드를 새로 만들어 다시 시도하세요.');
+  }, 20000);
+}
+
+// 코드 입력칸의 글자를 클립보드에 복사한다.
+async function duelCopyCode() {
+  const v = dom.duelCode.value.trim();
+  if (!v) { setDuelMsg('먼저 방 코드나 답장 코드를 만드세요.'); return; }
+  try {
+    await navigator.clipboard.writeText(v);
+    setDuelMsg('코드를 복사했습니다.');
+  } catch (e) {
+    dom.duelCode.focus();
+    dom.duelCode.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    setDuelMsg(ok ? '코드를 복사했습니다.' : '복사가 안 되면 코드를 길게 눌러 직접 복사하세요.');
+  }
+}
+
+// 시작 화면의 1대1 버튼: 연결 화면을 연다.
+function duelOpen() {
+  if (!duelHintSaved) { DUEL.hint0 = dom.hint.textContent; duelHintSaved = true; }
+  duelResetLink();
+  DUEL.on = false;
+  DUEL.ended = false;
+  dom.duelCode.value = '';
+  dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
+  setDuelMsg('두 기기가 같은 와이파이에 있으면 잘 연결됩니다.');
+  dom.start.classList.add('hidden');
+  dom.duel.classList.remove('hidden');
+}
+
+// 연결 화면 닫기: 시작 화면으로 돌아간다.
+function duelCloseScreen() {
+  duelResetLink();
+  dom.duel.classList.add('hidden');
+  dom.start.classList.remove('hidden');
+  showStartUI(pendingSave);
+}
+
+// 1대1 버튼 연결.
+dom.duelBtn.addEventListener('click', (e) => { e.stopPropagation(); duelOpen(); });
+dom.duelClose.addEventListener('click', (e) => { e.stopPropagation(); duelCloseScreen(); });
+dom.duelHost.addEventListener('click', (e) => { e.stopPropagation(); duelCreateRoom(); });
+dom.duelJoin.addEventListener('click', (e) => { e.stopPropagation(); duelJoinRoom(); });
+dom.duelAccept.addEventListener('click', (e) => { e.stopPropagation(); duelAcceptAnswer(); });
+dom.duelCopy.addEventListener('click', (e) => { e.stopPropagation(); duelCopyCode(); });
+dom.duelAgain.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!DUEL.ch || DUEL.ch.readyState !== 'open') { duelExit(); return; }
+  duelSend({ t: 'again' });
+  startDuelMatch();
+});
+dom.duelExit.addEventListener('click', (e) => { e.stopPropagation(); duelExit(); });
 
 /* ---------------- 게임 흐름 (시작·멈춤·종료) ---------------- */
 // 새 판을 위해 모든 것을 처음 상태로 되돌린다.
@@ -6681,10 +7273,17 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = '4955a25d';
+const APP_VER = '915045aa';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
+  { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
+    '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드를 주고받아 서버 없이 두 기기를 직접 연결합니다(WebRTC)',
+    '대전 규칙: 소총 고정·예비 탄약 무한, 먼저 10킬 또는 3분 뒤 점수 높은 쪽 승리, 지면 바로 내 출발 위치에서 다시 시작',
+    '같은 와이파이(같은 인터넷)에서 쓰는 것을 권장합니다. 다른 인터넷끼리는 연결되지 않을 수 있습니다',
+  ] },
   { v: 'Ver 2.1', d: '2027년 1월 1일', b: [
+    '사이트 설계 변경: 압축 기능을 껐습니다 — 이제 페이지 안의 코드를 그대로 읽을 수 있습니다',
+    '새 무기 2종 추가: 기관단총, 유탄발사기',
     '새 무기: 기관단총 (웨이브 5 획득) — 빠른 연사와 42발 탄창',
     '새 무기: 유탄발사기 (웨이브 15 획득) — 맞으면 반경 6.5m 폭발, 탄창 4발',
     '무기 키를 3개 분류로 정리: 1=주무기(소총·화염방사기·레일건·유탄발사기), 2=보조무기(권총·샷건·기관단총), 3=나이프 — 같은 분류 키를 다시 누르면 다음 무기로 넘어갑니다',
