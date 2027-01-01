@@ -4495,6 +4495,8 @@ function killEnemy(e) {
       updateGear();
       audio.sfx('perk', () => audio.tone('square', 600, 1200, 0.3, 0.1));
     }
+    // 협동: 화염 보스를 잡으면 참가자도 각자 자기 화염방사기를 얻는다.
+    if (e.kind === 'pyro' && COOP.on && COOP.host) coopSend({ t: 'unlock', k: 'flame' });
     openPerkChoice('mid');
     return;
   }
@@ -7078,8 +7080,13 @@ function coopRemoveGhost(uid) {
 function coopApplySnapshot(msg) {
   if (COOP.host) return;
   if (msg.w && msg.w !== COOP.hostWave) {
-    if (msg.w > COOP.hostWave) showBanner('WAVE ' + msg.w);
+    const up = msg.w > COOP.hostWave;
     COOP.hostWave = msg.w;
+    // 협동 참가자: 웨이브가 올라가면 방장과 같은 시점에 내 무기도 각자 해금한다.
+    if (up) {
+      showBanner('WAVE ' + msg.w);
+      coopGuestUnlocks(msg.w);
+    }
   }
   COOP.hostScore = msg.sc || 0;
   const list = msg.list || [];
@@ -7322,6 +7329,22 @@ function coopDie() {
   state.lastDamage = state.time;
   updateHealth();
   showBanner('쓰러짐! 3초 뒤 다시 출격');
+}
+
+// 협동 참가자: 내 웨이브가 오르면 기관단총(5)·유탄발사기(15)·레일건(25)을 내 상태에 해금한다.
+// 해금은 사람마다 따로라서, 참가자도 자기 무기고와 자기 예비 탄약을 가진다.
+function coopGuestUnlocks(w) {
+  if (COOP.host) return;
+  let msg = '';
+  if (w >= 5 && !state.smg) { state.smg = true; state.stored.smg = magSize('smg'); msg = '기관단총 획득 · 7번 무기'; }
+  if (w >= 15 && !state.grenade) { state.grenade = true; state.stored.grenade = magSize('grenade'); msg = '유탄발사기 획득 · 8번 무기'; }
+  if (w >= 25 && !state.rail) { state.rail = true; state.stored.rail = magSize('rail'); msg = '레일건 획득 · 5번 무기'; }
+  if (msg) {
+    showBanner(msg);
+    audio.sfx('perk', () => audio.tone('square', 600, 1200, 0.3, 0.1));
+    updateGear();
+    updateWeaponUI();
+  }
 }
 
 // 협동: 참가자가 놓은 C4를 터뜨린다(방장이 계산하고 모든 참가자 화면에 알린다).
@@ -7578,6 +7601,17 @@ function coopRecv(msg) {
       damageEnemy(e, h[1], !!h[2], e.group.position, 'gun', true);
       coopHitBy = '';
     }
+    return;
+  }
+  if (msg.t === 'unlock') {
+    // 방장이 화염 보스를 잡았다: 내 화염방사기도 내 상태에 해금한다.
+    if (COOP.host || msg.k !== 'flame' || state.flame) return;
+    state.flame = true;
+    state.stored.flame = magSize('flame');
+    showBanner('화염방사기 획득 · 4번 무기');
+    updateGear();
+    updateWeaponUI();
+    audio.sfx('perk', () => audio.tone('square', 600, 1200, 0.3, 0.1));
     return;
   }
   if (msg.t === 'kill') {
@@ -8215,7 +8249,7 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = 'fd0a7545';
+const APP_VER = '2c87d1d3';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.1 (시험판)', d: '2027년 1월 1일', b: [
@@ -8226,7 +8260,8 @@ const UPDATES = [
     '협동에서 다른 사람 캐릭터가 지금 든 무기와 같은 총 모델을 들고 보입니다(소총·권총·샷건·나이프·기관단총·화염방사기·레일건·유탄발사기)',
     '협동에서 바닥 아이템(회복약·C4·연료통)이 모든 참가자 화면에 보이고, 각자 주워 자기 것으로 씁니다(회복약은 내 체력, 연료통은 내 화염방사기, C4는 내 C4)',
     '협동에서 점수·처치 수·퍽 선택은 사람마다 따로입니다: 내가 잡은 적으로 내 퍽을 고르고(고르는 동안 내 화면만 잠시 멈춤), 남이 쏜 적의 히트마커는 내 화면에 뜨지 않습니다',
-    '시험판 제한: 기관단총·유탄발사기·레일건·화염방사기 해금은 방장 기기에서만 일어나고, 참가자는 적이 가까이 붙으면 조금씩 다칩니다',
+    '협동에서 무기 해금도 사람마다 따로입니다: 내 웨이브가 오르면 나도 기관단총(5)·유탄발사기(15)·레일건(25)을 얻고, 화염 보스를 잡으면 화염방사기도 각자 얻습니다',
+    '시험판 제한: 참가자는 적의 원거리 사격을 받지 않고, 적이 가까이 붙으면 0.5초마다 조금씩 다칩니다(보스는 조금 더)',
   ] },
   { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
     '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드로 같은 방에 들어가 중계 서버를 거쳐 1대1로 싸웁니다',
