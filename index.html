@@ -254,6 +254,8 @@
 
   /* 1대1 대전: 방 코드로 연결하는 화면과 결과 화면 */
   #duelScreen{gap:10px;}
+  /* 대전 연결·결과 화면은 닫히면 흐려지는 것이 아니라 아예 안 보이게 한다 */
+  #duelScreen.hidden,#duelEndScreen.hidden{display:none!important;}
   #duelTitle{font-size:20px;font-weight:800;letter-spacing:.2em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
   #duelSub{max-width:min(480px,88vw);font-size:11px;line-height:1.65;color:rgba(234,244,255,.68);word-break:keep-all;}
   #duelStep{font-size:13px;font-weight:700;color:#ffe9a8;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
@@ -6288,7 +6290,7 @@ function duelMakeRemote() {
   const hitHead = new THREE.Mesh(GEO.hitHead, HIT_MAT); hitHead.position.y = 1.9; hitHead.userData = { part: 'head' };
   group.add(hitBody, hitHead);
   scene.add(group);
-  DUEL.remote = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: 0, z: 10, tx: 0, tz: 10, yw: 0, tyw: 0 };
+  DUEL.remote = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: 0, y: 0, z: 10, tx: 0, ty: 0, tz: 10, yw: 0, tyw: 0 };
 }
 
 // 상대 아바타를 무대에서 치운다.
@@ -6344,7 +6346,7 @@ function duelDie() {
   updateAmmo();
   showBanner('다시 출격!');
   // 새 위치를 바로 알려 상대 화면의 내 아바타도 그 자리로 옮긴다.
-  duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+  duelSend({ t: 's', x: +player.pos.x.toFixed(2), y: 0, z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
 }
 
 // 상대가 보낸 메시지 처리.
@@ -6385,8 +6387,8 @@ function duelRecv(msg) {
   if (msg.t === 's' && R) {
     const jump = Math.hypot(msg.x - R.tx, msg.z - R.tz) > 8;
     // 위치가 갑자기 크게 바뀌면(다시 출격) 보간하지 않고 바로 옮긴다.
-    if (jump) { R.x = msg.x; R.z = msg.z; }
-    R.tx = msg.x; R.tz = msg.z; R.tyw = msg.yw;
+    if (jump) { R.x = msg.x; R.z = msg.z; R.y = 0; }
+    R.tx = msg.x; R.tz = msg.z; R.ty = msg.y || 0; R.tyw = msg.yw;
     if (msg.k > DUEL.foeKills) {
       DUEL.foeKills = msg.k;
       if (!DUEL.ended && DUEL.foeKills >= DUEL.winKills) duelEnd('lose');
@@ -6521,6 +6523,7 @@ function startDuelMatch() {
   duelMakeRemote();
   const R = DUEL.remote;
   R.x = R.tx = 0;
+  R.y = R.ty = 0;
   R.z = R.tz = -10 * side;
   R.yw = R.tyw = side < 0 ? 0 : Math.PI;
   R.group.position.set(R.x, 0, R.z);
@@ -6532,6 +6535,8 @@ function startDuelMatch() {
   updateWeaponUI();
   updateStats();
 
+  // 연결 화면이 떠 있으면 닫고 경기 화면으로 들어간다.
+  dom.duel.classList.add('hidden');
   startRun();
   clearURL();
   dom.hint.textContent = '1대1 대전 · 소총 고정 · 먼저 ' + DUEL.winKills + '킬 또는 ' + Math.round(DUEL.dur / 60) + '분 뒤 점수 높은 쪽 승리 · Q·무기 교체·C4 사용 불가';
@@ -6547,9 +6552,11 @@ function updateDuel(dt) {
     const k = Math.min(1, dt * 14);
     R.x += (R.tx - R.x) * k;
     R.z += (R.tz - R.z) * k;
+    // 점프 높이: 위아래로 튀는 동작이 끊겨 보이지 않게 조금 빠르게 따라간다.
+    R.y += (R.ty - R.y) * Math.min(1, dt * 20);
     const dy = Math.atan2(Math.sin(R.tyw - R.yw), Math.cos(R.tyw - R.yw));
     R.yw += dy * Math.min(1, dt * 16);
-    R.group.position.set(R.x, 0, R.z);
+    R.group.position.set(R.x, R.y, R.z);
     R.group.rotation.y = R.yw + Math.PI;
   }
   if (DUEL.ended) return;
@@ -6557,7 +6564,7 @@ function updateDuel(dt) {
   DUEL.sendT -= dt;
   if (DUEL.sendT <= 0) {
     DUEL.sendT = 0.05;
-    duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+    duelSend({ t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
   }
   if (DUEL.foeKills >= DUEL.winKills) { duelEnd('lose'); return; }
   if (DUEL.timeLeft <= 0) {
@@ -7219,7 +7226,7 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = 'afeec193';
+const APP_VER = '7efd127a';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
