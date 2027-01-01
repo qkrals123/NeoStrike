@@ -4509,7 +4509,8 @@ function killEnemy(e) {
   state.kills += 1;
   state.totalKills += 1;
   // 드롭: C4는 처치의 약 1/4 확률, 연료통은 30마리마다 절반 확률로 떨어진다.
-  if (state.c4 < 1 && Math.random() < 0.25) spawnPickup(p.x, p.z, 'c4');
+  // 협동에서는 방장이 이미 C4를 들고 있어도 바닥에 C4가 떨어져야 참가자들도 주울 수 있다.
+  if ((COOP.on || state.c4 < 1) && Math.random() < 0.25) spawnPickup(p.x, p.z, 'c4');
   if (state.flame && state.totalKills % 30 === 0 && state.fuelCans < 3 && Math.random() < 0.5) spawnPickup(p.x, p.z, 'fuel');
   if (state.totalKills >= state.nextPerkAt) {
     state.nextPerkAt += 20;
@@ -5745,9 +5746,9 @@ const fuelMat = new THREE.MeshLambertMaterial({ color: 0xff7a2a, emissive: 0x3a1
 const fuelCapGeo = new THREE.BoxGeometry(0.12, 0.1, 0.12);
 const fuelCapMat = new THREE.MeshBasicMaterial({ color: 0xffe27a });
 
-// 아이템 하나를 바닥 위에 띄운다. type은 'med'(회복약), 'c4', 'fuel'(연료통). 7개를 넘으면 만들지 않는다.
+// 아이템 하나를 바닥 위에 띄운다. type은 'med'(회복약), 'c4', 'fuel'(연료통). 7개를 넘으면 만들지 않는다(협동은 12개).
 function spawnPickup(x, z, type) {
-  if (pickups.length >= 7) return;
+  if (pickups.length >= (COOP.on ? 12 : 7)) return;
   const g = new THREE.Group();
   const t = type || 'med';
   if (t === 'med') {
@@ -8149,7 +8150,7 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = '63c1ff95';
+const APP_VER = '6cadb5a4';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.1 (시험판)', d: '2027년 1월 1일', b: [
