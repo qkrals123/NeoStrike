@@ -252,14 +252,14 @@
   #keyEditTitle{font-size:20px;font-weight:800;letter-spacing:.22em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
   #keyEditSub{max-width:min(440px,88vw);font-size:11px;line-height:1.6;color:rgba(234,244,255,.65);}
 
-  /* 1대1 대전: 방 코드를 주고받는 화면과 결과 화면 */
+  /* 1대1 대전: 방 코드로 연결하는 화면과 결과 화면 */
   #duelScreen{gap:10px;}
   #duelTitle{font-size:20px;font-weight:800;letter-spacing:.2em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
   #duelSub{max-width:min(480px,88vw);font-size:11px;line-height:1.65;color:rgba(234,244,255,.68);word-break:keep-all;}
   #duelStep{font-size:13px;font-weight:700;color:#ffe9a8;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
-  #duelCode{width:min(480px,90vw);height:84px;font-size:10px;line-height:1.4;font-family:Consolas,Menlo,monospace;background:#0a121e;color:#bfeaff;
-    border:1px solid rgba(56,232,255,.35);border-radius:10px;padding:8px;resize:none;pointer-events:auto;user-select:all;
-    -webkit-user-select:all;touch-action:manipulation;}
+  #duelCode{width:min(300px,80vw);height:auto;font-size:22px;font-weight:800;letter-spacing:.24em;text-align:center;text-transform:uppercase;
+    font-family:Consolas,Menlo,monospace;background:#0a121e;color:#ffe9a8;border:1px solid rgba(56,232,255,.35);border-radius:12px;
+    padding:12px 10px;pointer-events:auto;user-select:all;-webkit-user-select:all;touch-action:manipulation;outline:none;}
   #duelMsg{font-size:12px;color:#9fe8ff;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
   #duelEndTitle{font-size:clamp(26px,7vw,44px);font-weight:900;letter-spacing:.14em;color:#ffe9a8;text-shadow:0 0 22px rgba(255,201,60,.5);}
   #duelEndText{font-size:14px;color:rgba(234,244,255,.85);}
@@ -527,21 +527,19 @@
   <button class="btn ghost" id="updateBtn">업데이트 노트<span class="newTag">NEW</span></button>
 </div>
 
-<!-- 1대1 대전 연결 화면: 방 만들기·참가하기, 연결 코드 복사·붙여넣기 -->
+<!-- 1대1 대전 연결 화면: 방 코드로 같은 방에 들어간다 -->
 <div class="screen hidden" id="duelScreen">
   <div id="duelTitle">1대1 대전</div>
-  <div id="duelSub">서버 없이 두 기기를 직접 연결합니다. 같은 와이파이(같은 인터넷)에 있는 두 기기에서 각각 이 화면을 여세요.<br>
-    방장이 [방 만들기] → 생긴 방 코드를 복사해 상대에게 전송 → 상대가 방 코드를 붙여넣고 [참가하기] → 생긴 답장 코드를 복사해 방장에게 전송 → 방장이 답장 코드를 붙여넣고 [코드 확인]을 누르면 시작합니다.</div>
+  <div id="duelSub">인터넷 중계 서버를 거쳐 두 기기를 연결합니다. 방장이 [방 만들기]로 만든 방 코드를 상대에게 알려 주고, 상대는 그 코드를 입력하고 [참가하기]를 누르세요.<br>
+    상대가 같은 방에 들어오면 바로 시작합니다. 방 코드는 영문·숫자 2~12자입니다.</div>
   <div id="duelStep">방 만들기 또는 참가하기를 고르세요.</div>
-  <textarea id="duelCode" spellcheck="false" placeholder="여기에 연결 코드를 붙여넣으세요 (방 코드 / 답장 코드)"></textarea>
+  <input id="duelCode" maxlength="12" autocomplete="off" spellcheck="false" placeholder="방 코드">
   <div id="duelMsg"></div>
   <div class="ebtns">
-    <button class="btn" id="duelCopy">코드 복사</button>
-    <button class="btn" id="duelAccept">코드 확인</button>
+    <button class="btn" id="duelHost">방 만들기</button>
+    <button class="btn ghost" id="duelJoin">참가하기</button>
   </div>
   <div class="ebtns">
-    <button class="btn ghost" id="duelHost">방 만들기</button>
-    <button class="btn ghost" id="duelJoin">참가하기</button>
     <button class="btn ghost" id="duelClose">닫기</button>
   </div>
 </div>
@@ -1796,7 +1794,7 @@ const dom = {
   overScore: $('overScore'), overWave: $('overWave'), overKills: $('overKills'),
   startBtn: $('startBtn'), retryBtn: $('retryBtn'),
   duelBtn: $('duelBtn'), duel: $('duelScreen'), duelStep: $('duelStep'), duelCode: $('duelCode'), duelMsg: $('duelMsg'),
-  duelCopy: $('duelCopy'), duelAccept: $('duelAccept'), duelHost: $('duelHost'), duelJoin: $('duelJoin'), duelClose: $('duelClose'),
+  duelHost: $('duelHost'), duelJoin: $('duelJoin'), duelClose: $('duelClose'),
   duelEnd: $('duelEndScreen'), duelEndTitle: $('duelEndTitle'), duelEndText: $('duelEndText'), duelAgain: $('duelAgain'), duelExit: $('duelExit'),
   settings: $('settingsScreen'), settingsBtn: $('settingsBtn'), startSettings: $('startSettings'),
   settingsClose: $('settingsClose'), sensRange: $('sensRange'), sensVal: $('sensVal'),
@@ -6244,17 +6242,18 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-/* ---------------- 1대1 대전 (WebRTC 직접 연결) ---------------- */
-// 서버 없이 두 브라우저를 WebRTC 데이터 채널로 직접 연결해 1대1로 싸운다.
-// 연결 방법: 방장이 방 코드(offer)를 만들어 상대에게 보내고, 상대가 답장 코드(answer)를 돌려주면 연결된다.
+/* ---------------- 1대1 대전 (WebSocket 중계 서버) ---------------- */
+// 두 기기가 중계 서버(neon-relay.lmx.kr)의 같은 방에 들어가 서로 주고받는다.
+// 연결 방법: 방장이 방 코드를 만들고, 상대가 같은 방 코드로 들어오면 방장이 시작 신호를 보내 시작한다.
 // 규칙: 소총 고정·예비 탄약 무한, 먼저 10킬 또는 3분이 지나면 점수 높은 쪽 승리. 적·아이템·위험 지대는 없다.
 // 판정: 맞은 사람의 기기가 자기 체력을 줄이고, 죽으면 {t:'dead'}를 보낸다. 쏜 사람은 그 메시지를 받아 킬 수를 올린다.
+// 보내는 메시지는 모두 room(방 코드)을 함께 담아야 중계 서버가 같은 방 사람에게만 넘겨 준다.
 const DUEL = {
   on: false,       // 대전 경기 중인지
   host: false,     // 내가 방장인지(방장은 남쪽, 참가자는 북쪽에서 시작)
-  pc: null,        // RTCPeerConnection
-  ch: null,        // 연결된 데이터 채널
-  stage: 'idle',   // idle | hostWait | guestWait | connecting | live
+  ws: null,        // 중계 서버와 이어진 WebSocket
+  room: '',        // 들어간 방 코드
+  stage: 'idle',   // idle | connecting | wait | live
   myKills: 0, foeKills: 0, deaths: 0,
   timeLeft: 180, dur: 180, winKills: 10,
   ended: false, sendT: 0,
@@ -6262,12 +6261,8 @@ const DUEL = {
   hint0: '',
 };
 let duelHintSaved = false;
-// 연결을 시도한 뒤 이 시간(20초) 안에 붙지 않으면 실패로 안내한다.
-let duelConnectTimer = 0;
-
-// 연결 코드로 바꾸고 되돌리는 도우미(UTF-8을 거쳐 base64로 만든다).
-function duelEncode(desc) { return btoa(unescape(encodeURIComponent(JSON.stringify(desc)))); }
-function duelDecode(code) { return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }
+// 상대가 들어오기를 기다리는 최대 시간(2분). 지나면 연결을 닫는다.
+let duelWaitTimer = 0;
 
 // 연결 화면의 안내 문구를 바꾼다.
 function setDuelMsg(text) { dom.duelMsg.textContent = text; }
@@ -6307,9 +6302,11 @@ function duelRemoveRemote() {
 
 // 상대에게 메시지를 보낸다(연결이 안 됐으면 조용히 넘어간다).
 function duelSend(msg) {
-  const ch = DUEL.ch;
-  if (!ch || ch.readyState !== 'open') return;
-  try { ch.send(JSON.stringify(msg)); } catch (e) { /* 보내지 못한 위치는 다음 번 것에 맡긴다 */ }
+  const ws = DUEL.ws;
+  if (!ws || ws.readyState !== 1) return;
+  // 중계 서버는 room으로 방을 구분하므로 모든 메시지에 room을 함께 담는다.
+  msg.room = DUEL.room;
+  try { ws.send(JSON.stringify(msg)); } catch (e) { /* 보내지 못한 위치는 다음 번 것에 맡긴다 */ }
 }
 
 // 상대에게 맞혔을 때: 피해량을 보내고 내 화면에 명중 표시를 낸다.
@@ -6354,6 +6351,36 @@ function duelDie() {
 // s=위치·시선·킬 수, hit=피해, dead=상대가 죽음, again=다시 하기.
 function duelRecv(msg) {
   if (!msg || typeof msg !== 'object') return;
+  // 연결 협의 메시지: hello=방에 들어왔다는 알림, start=방장의 시작 신호, bye=나감.
+  if (msg.type === 'hello') {
+    if (DUEL.on || DUEL.stage !== 'wait') return;
+    if (DUEL.host) {
+      // 상대(참가자)가 들어왔다: 시작 신호를 보내고 경기를 시작한다.
+      clearTimeout(duelWaitTimer);
+      duelSend({ type: 'start' });
+      startDuelMatch();
+    } else if (msg.host) {
+      // 방장이 들어온 것을 봤다: 내가 왔다는 알림을 다시 보내 방장이 시작하게 한다.
+      duelSend({ type: 'hello', host: 0 });
+    }
+    return;
+  }
+  if (msg.type === 'start') {
+    if (!DUEL.on && !DUEL.host && DUEL.stage === 'wait') {
+      clearTimeout(duelWaitTimer);
+      startDuelMatch();
+    }
+    return;
+  }
+  if (msg.type === 'bye') {
+    if (DUEL.on) duelEnd('foeLeft');
+    else if (DUEL.stage === 'wait') {
+      duelResetLink();
+      dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
+      setDuelMsg('상대가 나갔습니다. 방 코드를 확인하고 다시 시도하세요.');
+    }
+    return;
+  }
   const R = DUEL.remote;
   if (msg.t === 's' && R) {
     const jump = Math.hypot(msg.x - R.tx, msg.z - R.tz) > 8;
@@ -6539,33 +6566,36 @@ function updateDuel(dt) {
   }
 }
 
-// ---------- 연결 준비(WebRTC) ----------
-// 이전 연결을 조용히 닫는다(닫기 때문에 생기는 이벤트는 무시).
+// ---------- 중계 서버 연결(WebSocket) ----------
+// 릴레이 서버 주소. 페이지가 https면 wss, http(로컬 시험)면 ws로 붙는다.
+const RELAY_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + 'neon-relay.lmx.kr';
+
+// 이전 연결을 조용히 닫는다. 열려 있으면 상대에게 '나감(bye)'을 먼저 알린다.
 function duelResetLink() {
-  const ch = DUEL.ch, pc = DUEL.pc;
-  clearTimeout(duelConnectTimer);
-  duelConnectTimer = 0;
-  DUEL.ch = null;
-  DUEL.pc = null;
+  const ws = DUEL.ws;
+  clearTimeout(duelWaitTimer);
+  duelWaitTimer = 0;
+  DUEL.ws = null;
   DUEL.stage = 'idle';
-  if (ch) {
-    ch.onopen = ch.onmessage = ch.onclose = null;
-    try { ch.close(); } catch (e) { /* 이미 닫힘 */ }
+  if (ws) {
+    if (ws.readyState === 1 && DUEL.room) {
+      try { ws.send(JSON.stringify({ type: 'bye', room: DUEL.room })); } catch (e) { /* 이미 끊김 */ }
+    }
+    ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+    try { ws.close(); } catch (e) { /* 이미 닫힘 */ }
   }
-  if (pc) {
-    pc.ondatachannel = pc.onconnectionstatechange = pc.onicegatheringstatechange = null;
-    try { pc.close(); } catch (e) { /* 이미 닫힘 */ }
-  }
+  DUEL.room = '';
 }
 
-// 새 연결을 만든다. STUN 서버는 내 공인 주소를 알아내는 데만 쓰고, 게임 데이터는 두 기기 사이로만 간다.
-function duelNewPc() {
-  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-  pc.onconnectionstatechange = () => {
-    if (DUEL.pc !== pc) return;
-    if (pc.connectionState === 'failed') duelLinkLost('연결이 끊겼습니다. 코드를 새로 만들어 다시 연결하세요.');
-  };
-  return pc;
+// 방 코드를 정리한다: 공백 제거, 영문 대문자로, 영문·숫자만 남기고 12자까지.
+function duelCleanRoom(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); }
+
+// 새 방 코드(4자)를 만든다. 헷갈리는 O·0·I·1은 뺀다.
+function duelNewRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+  return s;
 }
 
 // 연결이 끊겼을 때: 경기 중이면 상대가 나간 것으로 처리하고, 연결 준비 중이면 안내만 한다.
@@ -6578,139 +6608,57 @@ function duelLinkLost(text) {
   }
 }
 
-// 데이터 채널에 상대 메시지 처리와 연결 성공 처리를 붙인다.
-function duelBindChannel(ch) {
-  DUEL.ch = ch;
-  ch.onopen = () => {
-    if (DUEL.ch !== ch) return;
-    clearTimeout(duelConnectTimer);
-    duelConnectTimer = 0;
-    DUEL.stage = 'live';
-    setDuelMsg('연결됐습니다.');
-    dom.duel.classList.add('hidden');
-    startDuelMatch();
-  };
-  ch.onmessage = (e) => { try { duelRecv(JSON.parse(e.data)); } catch (err) { /* 망가진 메시지는 무시 */ } };
-  ch.onclose = () => {
-    if (DUEL.ch !== ch) return;
-    DUEL.ch = null;
-    if (DUEL.on) duelEnd('foeLeft');
-    else duelLinkLost('상대가 연결을 닫았습니다. 처음부터 다시 시도하세요.');
-  };
-  // 이미 열린 채널로 전달받은 경우에는 onopen이 다시 오지 않으므로 직접 부른다.
-  if (ch.readyState === 'open') ch.onopen();
-}
-
-// 주소 후보(ICE)를 다 모을 때까지 기다린다. 4.5초 안에 다 모이지 않아도 지금까지 모인 것으로 진행한다.
-function duelWaitIce(pc) {
-  return new Promise((res) => {
-    if (pc.iceGatheringState === 'complete') { res(); return; }
-    const done = () => { pc.onicegatheringstatechange = null; res(); };
-    const t = setTimeout(done, 4500);
-    pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); done(); } };
-  });
-}
-
-// 방장: 방 코드(offer)를 만든다.
-async function duelCreateRoom() {
-  if (!window.RTCPeerConnection) { setDuelMsg('이 브라우저는 직접 연결을 지원하지 않습니다.'); return; }
+// 중계 서버에 방으로 들어간다. host=true면 방장.
+function duelConnect(room, host) {
   duelResetLink();
-  DUEL.host = true;
-  const pc = duelNewPc();
-  DUEL.pc = pc;
-  duelBindChannel(pc.createDataChannel('game'));
-  dom.duelStep.textContent = '코드를 만드는 중…';
+  DUEL.host = host;
+  DUEL.room = room;
+  dom.duelCode.value = room;
+  dom.duelStep.textContent = host ? '방 코드: ' + room + ' — 상대가 들어오기를 기다리는 중…' : '방 코드: ' + room + ' — 방장을 찾는 중…';
   setDuelMsg('');
-  try {
-    await pc.setLocalDescription(await pc.createOffer());
-    await duelWaitIce(pc);
-  } catch (e) {
-    if (DUEL.pc === pc) duelLinkLost('방을 만들지 못했습니다. 다시 시도하세요.');
-    return;
-  }
-  if (DUEL.pc !== pc) return;
-  DUEL.stage = 'hostWait';
-  dom.duelCode.value = duelEncode(pc.localDescription);
-  dom.duelStep.textContent = '1단계: 방 코드가 생겼습니다. [코드 복사]로 복사해 상대에게 보내세요.';
-  setDuelMsg('상대가 보낸 답장 코드를 붙여넣고 [코드 확인]을 누르면 시작합니다.');
-}
-
-// 상대: 방 코드(offer)를 넣고 답장 코드(answer)를 만든다.
-async function duelJoinRoom() {
-  if (!window.RTCPeerConnection) { setDuelMsg('이 브라우저는 직접 연결을 지원하지 않습니다.'); return; }
-  const code = dom.duelCode.value.trim();
-  if (!code) { setDuelMsg('상대가 만든 방 코드를 먼저 붙여넣으세요.'); return; }
-  let desc = null;
-  try { desc = duelDecode(code); } catch (e) { desc = null; }
-  if (!desc || desc.type !== 'offer') { setDuelMsg('방 코드가 아니거나 깨졌습니다. 상대가 만든 방 코드를 빠짐없이 붙여넣으세요.'); return; }
-  duelResetLink();
-  DUEL.host = false;
-  const pc = duelNewPc();
-  DUEL.pc = pc;
-  pc.ondatachannel = (e) => duelBindChannel(e.channel);
-  dom.duelStep.textContent = '답장 코드를 만드는 중…';
-  setDuelMsg('');
-  try {
-    await pc.setRemoteDescription(desc);
-    await pc.setLocalDescription(await pc.createAnswer());
-    await duelWaitIce(pc);
-  } catch (e) {
-    if (DUEL.pc === pc) duelLinkLost('연결에 실패했습니다. 방 코드를 새로 받아 다시 시도하세요.');
-    return;
-  }
-  if (DUEL.pc !== pc) return;
-  DUEL.stage = 'guestWait';
-  dom.duelCode.value = duelEncode(pc.localDescription);
-  dom.duelStep.textContent = '2단계: 답장 코드가 생겼습니다. [코드 복사]로 복사해 방장에게 보내세요.';
-  setDuelMsg('방장이 답장 코드를 넣으면 자동으로 시작합니다.');
-}
-
-// 방장: 상대가 보낸 답장 코드(answer)를 넣어 연결을 마무리한다.
-async function duelAcceptAnswer() {
-  if (DUEL.stage === 'guestWait') { setDuelMsg('답장 코드를 복사해 방장에게 보내세요. 방장이 코드를 넣으면 시작합니다.'); return; }
-  if (DUEL.stage !== 'hostWait' || !DUEL.pc) { setDuelMsg('먼저 [방 만들기](방장) 또는 [참가하기](상대)를 누르세요.'); return; }
-  const code = dom.duelCode.value.trim();
-  let desc = null;
-  try { desc = duelDecode(code); } catch (e) { desc = null; }
-  if (!desc || desc.type !== 'answer') { setDuelMsg('답장 코드가 아닙니다. 상대가 보낸 답장 코드를 빠짐없이 붙여넣으세요.'); return; }
-  const pc = DUEL.pc;
+  let ws;
+  try { ws = new WebSocket(RELAY_URL); } catch (e) { duelLinkLost('중계 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.'); return; }
+  DUEL.ws = ws;
   DUEL.stage = 'connecting';
-  dom.duelStep.textContent = '연결하는 중…';
-  setDuelMsg('');
-  try {
-    await pc.setRemoteDescription(desc);
-  } catch (e) {
-    if (DUEL.pc === pc) {
-      DUEL.stage = 'hostWait';
-      dom.duelStep.textContent = '1단계: 방 코드가 생겼습니다. [코드 복사]로 복사해 상대에게 보내세요.';
-      setDuelMsg('답장 코드를 넣지 못했습니다. 코드를 새로 받아 다시 시도하세요.');
-    }
-    return;
-  }
-  // 20초 안에 연결되지 않으면(잘못된 코드, 연결을 막는 와이파이 등) 실패로 안내한다.
-  clearTimeout(duelConnectTimer);
-  duelConnectTimer = setTimeout(() => {
-    if (DUEL.pc !== pc || DUEL.stage !== 'connecting' || DUEL.on) return;
-    duelResetLink();
-    dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
-    setDuelMsg('연결되지 않았습니다. 두 기기가 같은 와이파이인지 확인하고, 코드를 새로 만들어 다시 시도하세요.');
-  }, 20000);
+  ws.onopen = () => {
+    if (DUEL.ws !== ws) return;
+    DUEL.stage = 'wait';
+    // 내가 방에 들어왔다고 알린다(방장은 host:1).
+    duelSend({ type: 'hello', host: host ? 1 : 0 });
+    dom.duelStep.textContent = host ? '방 코드: ' + room + ' — 상대가 들어오기를 기다리는 중…' : '방 코드: ' + room + ' — 방장을 찾는 중…';
+    // 2분 안에 상대가 들어오지 않으면 연결을 닫고 안내한다.
+    clearTimeout(duelWaitTimer);
+    duelWaitTimer = setTimeout(() => {
+      if (DUEL.ws !== ws || DUEL.stage !== 'wait' || DUEL.on) return;
+      duelResetLink();
+      dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
+      setDuelMsg('상대가 들어오지 않았습니다. 인터넷 연결과 방 코드를 확인하고 다시 시도하세요.');
+    }, 120000);
+  };
+  ws.onmessage = (e) => { try { duelRecv(JSON.parse(e.data)); } catch (err) { /* 망가진 메시지는 무시 */ } };
+  ws.onerror = () => { /* 연결이 끊기면 onclose에서 안내한다 */ };
+  ws.onclose = () => {
+    if (DUEL.ws !== ws) return;
+    DUEL.ws = null;
+    if (DUEL.on) duelEnd('foeLeft');
+    else if (DUEL.stage !== 'idle') duelLinkLost('중계 서버와 연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 시도하세요.');
+  };
 }
 
-// 코드 입력칸의 글자를 클립보드에 복사한다.
-async function duelCopyCode() {
-  const v = dom.duelCode.value.trim();
-  if (!v) { setDuelMsg('먼저 방 코드나 답장 코드를 만드세요.'); return; }
-  try {
-    await navigator.clipboard.writeText(v);
-    setDuelMsg('코드를 복사했습니다.');
-  } catch (e) {
-    dom.duelCode.focus();
-    dom.duelCode.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
-    setDuelMsg(ok ? '코드를 복사했습니다.' : '복사가 안 되면 코드를 길게 눌러 직접 복사하세요.');
-  }
+// 방장: 새 방 코드를 만들어 중계 서버에 방을 연다.
+function duelCreateRoom() {
+  const room = duelNewRoomCode();
+  duelConnect(room, true);
+  if (DUEL.ws) setDuelMsg('상대에게 방 코드 ' + room + '을 알려 주세요. 상대가 이 코드로 참가하면 바로 시작합니다.');
+}
+
+// 상대: 입력한 방 코드로 중계 서버에 들어간다.
+function duelJoinRoom() {
+  const room = duelCleanRoom(dom.duelCode.value);
+  dom.duelCode.value = room;
+  if (room.length < 2) { setDuelMsg('방 코드를 입력하세요(영문·숫자 2~12자).'); return; }
+  duelConnect(room, false);
+  if (DUEL.ws) setDuelMsg('방 코드 ' + room + '에 들어가는 중…');
 }
 
 // 시작 화면의 1대1 버튼: 연결 화면을 연다.
@@ -6721,7 +6669,7 @@ function duelOpen() {
   DUEL.ended = false;
   dom.duelCode.value = '';
   dom.duelStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
-  setDuelMsg('두 기기가 같은 와이파이에 있으면 잘 연결됩니다.');
+  setDuelMsg('방장은 [방 만들기]로 방 코드를 만들고, 상대는 그 코드를 입력하고 [참가하기]를 누르세요.');
   dom.start.classList.add('hidden');
   dom.duel.classList.remove('hidden');
 }
@@ -6739,11 +6687,9 @@ dom.duelBtn.addEventListener('click', (e) => { e.stopPropagation(); duelOpen(); 
 dom.duelClose.addEventListener('click', (e) => { e.stopPropagation(); duelCloseScreen(); });
 dom.duelHost.addEventListener('click', (e) => { e.stopPropagation(); duelCreateRoom(); });
 dom.duelJoin.addEventListener('click', (e) => { e.stopPropagation(); duelJoinRoom(); });
-dom.duelAccept.addEventListener('click', (e) => { e.stopPropagation(); duelAcceptAnswer(); });
-dom.duelCopy.addEventListener('click', (e) => { e.stopPropagation(); duelCopyCode(); });
 dom.duelAgain.addEventListener('click', (e) => {
   e.stopPropagation();
-  if (!DUEL.ch || DUEL.ch.readyState !== 'open') { duelExit(); return; }
+  if (!DUEL.ws || DUEL.ws.readyState !== 1) { duelExit(); return; }
   duelSend({ t: 'again' });
   startDuelMatch();
 });
@@ -7273,13 +7219,13 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = '915045aa';
+const APP_VER = 'afeec193';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
-    '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드를 주고받아 서버 없이 두 기기를 직접 연결합니다(WebRTC)',
+    '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드로 같은 방에 들어가 중계 서버를 거쳐 1대1로 싸웁니다',
     '대전 규칙: 소총 고정·예비 탄약 무한, 먼저 10킬 또는 3분 뒤 점수 높은 쪽 승리, 지면 바로 내 출발 위치에서 다시 시작',
-    '같은 와이파이(같은 인터넷)에서 쓰는 것을 권장합니다. 다른 인터넷끼리는 연결되지 않을 수 있습니다',
+    '방장이 [방 만들기]로 만든 방 코드를 상대에게 알려 주고, 상대는 그 코드를 넣고 [참가하기]를 누르면 시작합니다',
   ] },
   { v: 'Ver 2.1', d: '2027년 1월 1일', b: [
     '사이트 설계 변경: 압축 기능을 껐습니다 — 이제 페이지 안의 코드를 그대로 읽을 수 있습니다',
