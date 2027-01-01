@@ -4500,22 +4500,29 @@ function killEnemy(e) {
   }
   if (e.src === 'c4') { state.c4Kills += 1; giveAch('a6'); }
   if (e.src === 'flame') { state.flameKills += 1; giveAch('a7'); }
-  // 연속 처치: 3초 안에 이어서 죽이면 점수가 더 붙는다(최대 3배).
-  state.combo = (state.comboT > 0 ? state.combo : 0) + 1;
-  state.comboT = 3;
-  const mult = 1 + Math.min(2, Math.max(0, state.combo - 1) * 0.25);
-  state.score += Math.floor((10 + Math.floor(state.wave * 2)) * mult);
-  if (state.combo >= 2) showCombo(state.combo, mult);
+  // 협동: 참가자가 보낸 피해로 적이 죽었으면 점수·처치 수·퍽은 그 참가자 몫이다(coopHitBy).
+  // 방장은 웨이브 진행(state.kills)만 함께 센다.
+  const byGuest = COOP.on && COOP.host && coopHitBy && coopHitBy !== COOP.pid ? coopHitBy : '';
   state.kills += 1;
-  state.totalKills += 1;
+  if (byGuest) {
+    coopSend({ t: 'kill', by: byGuest, w: state.wave });
+  } else {
+    // 연속 처치: 3초 안에 이어서 죽이면 점수가 더 붙는다(최대 3배).
+    state.combo = (state.comboT > 0 ? state.combo : 0) + 1;
+    state.comboT = 3;
+    const mult = 1 + Math.min(2, Math.max(0, state.combo - 1) * 0.25);
+    state.score += Math.floor((10 + Math.floor(state.wave * 2)) * mult);
+    if (state.combo >= 2) showCombo(state.combo, mult);
+    state.totalKills += 1;
+    if (state.totalKills >= state.nextPerkAt) {
+      state.nextPerkAt += 20;
+      openPerkChoice('mid');
+    }
+  }
   // 드롭: C4는 처치의 약 1/4 확률, 연료통은 30마리마다 절반 확률로 떨어진다.
   // 협동에서는 방장이 이미 C4를 들고 있어도 바닥에 C4가 떨어져야 참가자들도 주울 수 있다.
   if ((COOP.on || state.c4 < 1) && Math.random() < 0.25) spawnPickup(p.x, p.z, 'c4');
   if (state.flame && state.totalKills % 30 === 0 && state.fuelCans < 3 && Math.random() < 0.5) spawnPickup(p.x, p.z, 'fuel');
-  if (state.totalKills >= state.nextPerkAt) {
-    state.nextPerkAt += 20;
-    openPerkChoice('mid');
-  }
   if (state.kills >= state.killsToNext) advanceWave();
   updateStats();
   syncURL();
@@ -4533,7 +4540,10 @@ function breakShield(e) {
 // 적이 이 피해를 입고 죽으면 true를 돌려준다.
 // 적에게 피해를 준다. 방패병은 정면 공격을 방패가 대신 받고, 뒤에서 맞으면 몸통에 들어간다.
 // 뒤통수(헤드)에 맞으면 2배. 체력이 30% 이하로 떨어지면 기절한다.
-function damageEnemy(e, amount, isHead, src, kind) {
+// quiet=true면 명중 표시(히트마커)와 명중 효과음을 내지 않는다.
+// 협동에서 방장이 참가자가 쏜 피해를 대신 넣을 때 쓴다(명중 표시는 쏜 사람 화면에만 낸다).
+let coopHitBy = ''; // 협동: 지금 damageEnemy를 부른 참가자 번호(방장이 참가자 피해를 넣는 동안만 채워진다)
+function damageEnemy(e, amount, isHead, src, kind, quiet) {
   if (!e.alive) return false;
   if (e.type === 'shield' && e.shield > 0) {
     if (kind === 'c4') { breakShield(e); return false; }
@@ -4548,7 +4558,7 @@ function damageEnemy(e, amount, isHead, src, kind) {
       e.flash = 0.14;
       e.burn = 0;
       spawnSparks(new THREE.Vector3(e.group.position.x + Math.sin(e.group.rotation.y) * 0.55, 1.3, e.group.position.z + Math.cos(e.group.rotation.y) * 0.55), 0x9fc4ff, 4, 3);
-      if (e.shield <= 0) breakShield(e); else audio.hit();
+      if (e.shield <= 0) breakShield(e); else if (!quiet) audio.hit();
       return false;
     }
     if (isHead) amount *= 2; // 약점: 뒤통수
@@ -4561,8 +4571,10 @@ function damageEnemy(e, amount, isHead, src, kind) {
   }
   // 체력이 낮아지면 적이 잠시(4.2초) 힘을 못 쓰고 숙인다. 이때가 처형 기회다.
   if (!e.boss && e.maxHp && e.health <= e.maxHp * 0.3) e.stun = 4.2;
-  if (isHead) audio.head(); else audio.hit();
-  showHitmark(isHead);
+  if (!quiet) {
+    if (isHead) audio.head(); else audio.hit();
+    showHitmark(isHead);
+  }
   return false;
 }
 
@@ -5134,10 +5146,11 @@ function updateStats() {
     return;
   }
   if (COOP.on && !COOP.host) {
-    // 협동 참가자: 방장이 보내 준 웨이브·점수·남은 적 수를 보여 준다.
-    if (COOP.hostScore !== shownScore) { shownScore = COOP.hostScore; dom.score.textContent = COOP.hostScore; }
+    // 협동 참가자: 점수는 내 것, 웨이브는 방장이 보내 준 것, 셋째 줄은 남은 적 수와 내 퍽까지 남은 처치 수.
+    if (state.score !== shownScore) { shownScore = state.score; dom.score.textContent = state.score; }
     if (COOP.hostWave !== shownWave) { shownWave = COOP.hostWave; dom.wave.textContent = COOP.hostWave; }
-    if (COOP.hostEnemies !== shownPerkLeft) { shownPerkLeft = COOP.hostEnemies; dom.perkLeft.textContent = '남은 적 ' + COOP.hostEnemies; }
+    const txt = '남은 적 ' + COOP.hostEnemies + ' · 퍽까지 ' + Math.max(0, state.nextPerkAt - state.totalKills);
+    if (txt !== COOP.perkTxt) { COOP.perkTxt = txt; dom.perkLeft.textContent = txt; }
     return;
   }
   if (state.score !== shownScore) { shownScore = state.score; dom.score.textContent = state.score; }
@@ -5773,10 +5786,10 @@ function spawnPickup(x, z, type) {
   scene.add(g);
   const rec = { group: g, life: 26, phase: Math.random() * 6, type: t, id: 0 };
   pickups.push(rec);
-  // 협동: C4 아이템에는 번호를 붙여 참가자 화면에도 띄운다(참가자도 각자 C4를 주울 수 있다).
-  if (COOP.on && COOP.host && t === 'c4') {
+  // 협동: 모든 아이템에 번호를 붙여 참가자 화면에도 띄운다(각자 주워 자기 것으로 쓴다).
+  if (COOP.on && COOP.host) {
     rec.id = ++COOP.pkNext;
-    coopSend({ t: 'pk', id: rec.id, x, z });
+    coopSend({ t: 'pk', id: rec.id, k: t, x, z });
   }
 }
 // 회복약을 만든다.
@@ -5821,8 +5834,8 @@ function updatePickups(dt) {
       }
     }
     if (dead) {
-      // 협동: C4 아이템이 사라지면 참가자 화면에서도 치운다(주인이 없으면 pid는 빈 글자).
-      if (p.id && COOP.on && COOP.host) coopSend({ t: 'pkx', id: p.id, pid: '' });
+      // 협동: 아이템이 사라지면 참가자 화면에서도 치운다(주인이 없으면 pid는 빈 글자).
+      if (p.id && COOP.on && COOP.host) coopSend({ t: 'pkx', id: p.id, k: p.type, pid: '' });
       scene.remove(p.group);
       pickups.splice(i, 1);
     }
@@ -6837,8 +6850,8 @@ const COOP = {
   myBomb: null,    // 참가자: 내가 설치한 C4 위치 { x, z }
   otherBombs: {},  // 참가자: 다른 사람이 설치한 C4 (pid -> { x, z, model })
   bombs: {},       // 방장: 참가자들이 설치한 C4 (pid -> { x, z, model, detT })
-  pk: {},          // 참가자: 바닥에 떨어진 C4 아이템 (id -> { group, phase })
-  pkNext: 0, pickCd: 0,
+  pk: {},          // 참가자: 바닥에 떨어진 아이템 (id -> { k, group, phase })
+  pkNext: 0, pickCd: 0, perkTxt: '',
 };
 
 // 참가자 자리별 출발 위치(남쪽)와 캐릭터 색(몸 색·발광, 갑옷 색·발광).
@@ -7114,7 +7127,7 @@ function coopBegin() {
   if (!COOP.hbTimer) {
     COOP.hbTimer = setInterval(() => { if (COOP.on && COOP.host) coopSend({ t: 'hb' }); }, 1000);
   }
-  COOP.hostWave = 1; COOP.hostScore = 0; COOP.hostEnemies = 0;
+  COOP.hostWave = 1; COOP.hostScore = 0; COOP.hostEnemies = 0; COOP.perkTxt = '';
   for (const k in COOP.ghosts) coopRemoveGhost(k);
 
   // 내 출발 위치(내 자리 번호 기준).
@@ -7206,7 +7219,9 @@ function updateCoop(dt) {
       p.phase += dt * 2.4;
       p.group.position.y = 0.55 + Math.sin(p.phase) * 0.08;
       p.group.rotation.y += dt * 2.2;
-      if (COOP.pickCd <= 0 && state.c4 < 1 && COOP.deadT <= 0) {
+      // 내가 쓸 수 있을 때만 줍겠다고 알린다(회복약은 체력이 찼으면, 연료통은 가득이면, C4는 이미 있으면 안 줍는다).
+      const can = p.k === 'c4' ? state.c4 < 1 : p.k === 'fuel' ? state.fuelCans < 3 : state.hp < stats.maxHp;
+      if (can && COOP.pickCd <= 0 && COOP.deadT <= 0) {
         const dx = p.group.position.x - player.pos.x, dz = p.group.position.z - player.pos.z;
         if (dx * dx + dz * dz < 1.5 * 1.5) { COOP.pickCd = 0.5; coopSend({ t: 'pick', pid: COOP.pid, id: +id }); }
       }
@@ -7320,16 +7335,49 @@ function coopBoomBomb(pid) {
   c4Damage(b.x, b.z);
 }
 
-// 협동: 참가자 화면에 띄우는 바닥 C4 아이템 모델(방장 쪽 spawnPickup과 같은 모양).
-function coopMakePickC4(x, z) {
+// 협동: 참가자 화면에 띄우는 바닥 아이템 모델(방장 쪽 spawnPickup과 같은 모양).
+// kind는 'med'(회복약), 'c4', 'fuel'(연료통).
+function coopMakePick(kind, x, z) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(c4PickGeo, c4PickMat);
-  const top = new THREE.Mesh(c4PickTop, c4PickLedMat); top.position.y = 0.12;
-  const led = new THREE.Mesh(c4PickLed, c4PickLedMat); led.position.set(0, 0.15, 0.05);
-  g.add(body, top, led);
+  if (kind === 'c4') {
+    const body = new THREE.Mesh(c4PickGeo, c4PickMat);
+    const top = new THREE.Mesh(c4PickTop, c4PickLedMat); top.position.y = 0.12;
+    const led = new THREE.Mesh(c4PickLed, c4PickLedMat); led.position.set(0, 0.15, 0.05);
+    g.add(body, top, led);
+  } else if (kind === 'fuel') {
+    const can = new THREE.Mesh(fuelGeo, fuelMat);
+    const cap = new THREE.Mesh(fuelCapGeo, fuelCapMat); cap.position.y = 0.26;
+    g.add(can, cap);
+  } else {
+    const body = new THREE.Mesh(medBoxGeo, medBodyMat);
+    const cv = new THREE.Mesh(medCrossGeoV, medCrossMat);
+    const ch = new THREE.Mesh(medCrossGeoH, medCrossMat);
+    const glowP = new THREE.Mesh(medGlowGeo, medGlowMat);
+    glowP.rotation.x = -Math.PI / 2;
+    glowP.position.y = -0.5;
+    g.add(body, cv, ch, glowP);
+  }
   g.position.set(x, 0.55, z);
   scene.add(g);
   return g;
+}
+
+// 협동: 내가 주운 아이템 효과를 내 상태에 적용한다(아이템은 사람마다 따로 쓴다).
+// 회복약은 내 체력, 연료통은 내 화염방사기 연료, C4는 내 C4.
+function coopTakeItem(k) {
+  if (k === 'c4') {
+    state.c4 = 1;
+    showBanner('C4 획득 · C / C4 버튼으로 설치');
+  } else if (k === 'fuel') {
+    state.fuelCans = Math.min(3, state.fuelCans + 1);
+    showBanner('연료통 획득 ×' + state.fuelCans);
+  } else {
+    state.hp = Math.min(stats.maxHp, state.hp + 30);
+    showBanner('회복 +30');
+    updateHealth();
+  }
+  audio.sfx('pickup', () => audio.tone('square', 700, 1150, 0.12, 0.09));
+  updateGear();
 }
 
 // 협동 C4 흔적을 모두 치운다(바닥 C4 표시, 다른 사람 C4, 방장이 굴리는 참가자 C4).
@@ -7454,36 +7502,32 @@ function coopRecv(msg) {
     return;
   }
   if (msg.t === 'pick' && COOP.host) {
-    // 참가자가 C4 아이템을 줍겠다고 한다: 있으면 치우고, 누가 가져갔는지 모두에게 알린다.
+    // 참가자가 바닥 아이템을 줍겠다고 한다: 있으면 치우고, 누가 무엇을 가져갔는지 모두에게 알린다.
     if (!msg.pid || COOP.players.indexOf(msg.pid) < 0) return;
     for (let i = 0; i < pickups.length; i++) {
       const p = pickups[i];
-      if (p.id === msg.id && p.type === 'c4') {
+      if (p.id === msg.id && p.id > 0) {
         scene.remove(p.group);
         pickups.splice(i, 1);
-        coopSend({ t: 'pkx', id: p.id, pid: msg.pid });
+        coopSend({ t: 'pkx', id: p.id, k: p.type, pid: msg.pid });
         break;
       }
     }
     return;
   }
   if (msg.t === 'pk') {
-    // 방장이 알려 준 바닥 C4 아이템을 내 화면에 띄운다.
+    // 방장이 알려 준 바닥 아이템을 내 화면에 띄운다(회복약·C4·연료통).
     if (COOP.host || COOP.pk[msg.id]) return;
-    COOP.pk[msg.id] = { group: coopMakePickC4(msg.x, msg.z), phase: 0 };
+    const k = msg.k || 'med';
+    COOP.pk[msg.id] = { k, group: coopMakePick(k, msg.x, msg.z), phase: 0 };
     return;
   }
   if (msg.t === 'pkx') {
     if (COOP.host) return;
     const p = COOP.pk[msg.id];
     if (p) { scene.remove(p.group); delete COOP.pk[msg.id]; }
-    // 내가 주운 것이면 내 C4 수량이 늘어난다.
-    if (msg.pid === COOP.pid) {
-      state.c4 = 1;
-      showBanner('C4 획득 · C / C4 버튼으로 설치');
-      audio.sfx('pickup', () => audio.tone('square', 700, 1150, 0.12, 0.09));
-      updateGear();
-    }
+    // 내가 주운 것이면 그 효과를 내 상태에 적용한다.
+    if (msg.pid === COOP.pid) coopTakeItem(msg.k || (p && p.k) || 'med');
     return;
   }
   if (msg.t === 'c4at') {
@@ -7524,12 +7568,33 @@ function coopRecv(msg) {
   }
   if (msg.t === 'hitE' && COOP.host) {
     // 참가자가 맞힌 적: 방장이 피해를 넣는다.
+    // 방장 화면에는 명중 표시(히트마커)와 명중음을 내지 않고(쏜 사람 화면에만 낸다),
+    // 이 피해로 적이 죽으면 점수·처치 수·퍽은 쏜 참가자에게 간다(coopHitBy로 표시).
     const hits = Array.isArray(msg.hits) ? msg.hits : [];
     for (const h of hits) {
       const e = enemies.find((en) => en.alive && en.uid === h[0]);
       if (!e) continue;
-      damageEnemy(e, h[1], !!h[2], e.group.position, 'gun');
+      coopHitBy = msg.pid;
+      damageEnemy(e, h[1], !!h[2], e.group.position, 'gun', true);
+      coopHitBy = '';
     }
+    return;
+  }
+  if (msg.t === 'kill') {
+    // 내가 잡은 적: 내 점수·연속 처치·처치 수를 올리고, 내 처치 수가 차면 내 퍽을 고른다(협동 참가자만).
+    if (COOP.host || msg.by !== COOP.pid) return;
+    state.combo = (state.comboT > 0 ? state.combo : 0) + 1;
+    state.comboT = 3;
+    const mult = 1 + Math.min(2, Math.max(0, state.combo - 1) * 0.25);
+    state.score += Math.floor((10 + Math.floor((msg.w || 1) * 2)) * mult);
+    if (state.combo >= 2) showCombo(state.combo, mult);
+    state.totalKills += 1;
+    if (state.totalKills >= state.nextPerkAt) {
+      state.nextPerkAt += 20;
+      // 고르는 동안에는 내 화면만 잠시 멈춘다(방장과 다른 참가자는 계속 싸운다).
+      openPerkChoice('mid');
+    }
+    updateStats();
     return;
   }
 }
@@ -8150,7 +8215,7 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = '6cadb5a4';
+const APP_VER = 'fd0a7545';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
   { v: 'Ver 3.1 (시험판)', d: '2027년 1월 1일', b: [
@@ -8159,7 +8224,9 @@ const UPDATES = [
     '쓰러지면 3초 뒤 내 출발 위치에서 다시 출격합니다. Esc 메뉴의 "모드 나가기"로 끝낼 수 있습니다',
     '협동에서 C4 사용: C4 수량과 설치한 C4는 사람마다 따로입니다. 바닥에 떨어진 C4는 누구나 주워 각자 쓰고, C 키/C4 버튼으로 내 앞에 설치한 뒤 다시 눌러 폭파합니다',
     '협동에서 다른 사람 캐릭터가 지금 든 무기와 같은 총 모델을 들고 보입니다(소총·권총·샷건·나이프·기관단총·화염방사기·레일건·유탄발사기)',
-    '시험판 제한: 퍽 선택·무기 해금·아이템 줍기는 방장만 쓰고, 참가자는 적이 가까이 붙으면 조금씩 다칩니다',
+    '협동에서 바닥 아이템(회복약·C4·연료통)이 모든 참가자 화면에 보이고, 각자 주워 자기 것으로 씁니다(회복약은 내 체력, 연료통은 내 화염방사기, C4는 내 C4)',
+    '협동에서 점수·처치 수·퍽 선택은 사람마다 따로입니다: 내가 잡은 적으로 내 퍽을 고르고(고르는 동안 내 화면만 잠시 멈춤), 남이 쏜 적의 히트마커는 내 화면에 뜨지 않습니다',
+    '시험판 제한: 기관단총·유탄발사기·레일건·화염방사기 해금은 방장 기기에서만 일어나고, 참가자는 적이 가까이 붙으면 조금씩 다칩니다',
   ] },
   { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
     '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드로 같은 방에 들어가 중계 서버를 거쳐 1대1로 싸웁니다',
