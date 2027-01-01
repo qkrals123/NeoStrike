@@ -254,8 +254,6 @@
 
   /* 1대1 대전: 방 코드로 연결하는 화면과 결과 화면 */
   #duelScreen{gap:10px;}
-  /* 대전 연결·결과 화면은 닫히면 흐려지는 것이 아니라 아예 안 보이게 한다 */
-  #duelScreen.hidden,#duelEndScreen.hidden{display:none!important;}
   #duelTitle{font-size:20px;font-weight:800;letter-spacing:.2em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
   #duelSub{max-width:min(480px,88vw);font-size:11px;line-height:1.65;color:rgba(234,244,255,.68);word-break:keep-all;}
   #duelStep{font-size:13px;font-weight:700;color:#ffe9a8;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
@@ -265,17 +263,6 @@
   #duelMsg{font-size:12px;color:#9fe8ff;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
   #duelEndTitle{font-size:clamp(26px,7vw,44px);font-weight:900;letter-spacing:.14em;color:#ffe9a8;text-shadow:0 0 22px rgba(255,201,60,.5);}
   #duelEndText{font-size:14px;color:rgba(234,244,255,.85);}
-  /* 협동 모드 연결 화면 */
-  #coopScreen{gap:10px;}
-  #coopScreen.hidden{display:none!important;}
-  #coopTitle{font-size:20px;font-weight:800;letter-spacing:.2em;color:#d9fbff;text-shadow:0 0 18px rgba(56,232,255,.5);}
-  #coopSub{max-width:min(480px,88vw);font-size:11px;line-height:1.65;color:rgba(234,244,255,.68);word-break:keep-all;}
-  #coopStep{font-size:13px;font-weight:700;color:#ffe9a8;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
-  #coopCode{width:min(300px,80vw);height:auto;font-size:22px;font-weight:800;letter-spacing:.24em;text-align:center;text-transform:uppercase;
-    font-family:Consolas,Menlo,monospace;background:#0a121e;color:#ffe9a8;border:1px solid rgba(56,232,255,.35);border-radius:12px;
-    padding:12px 10px;pointer-events:auto;user-select:all;-webkit-user-select:all;touch-action:manipulation;outline:none;}
-  #coopPlayers{font-size:13px;font-weight:700;color:#9fe8ff;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
-  #coopMsg{font-size:12px;color:#9fe8ff;min-height:18px;max-width:min(480px,88vw);word-break:keep-all;}
 
   /* ---------- 화면 (시작·게임 오버·승리·퍽 선택·메뉴 등) ---------- */
   .screen{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
@@ -534,7 +521,6 @@
   <div class="best" id="startBest">최고 점수 0</div>
   <div class="best hide" id="saveInfo"></div>
   <button class="btn ghost" id="duelBtn">1대1 대전</button>
-  <button class="btn ghost" id="coopBtn">협동 모드 · 최대 4인</button>
   <button class="btn ghost" id="startSettings">설정</button>
   <button class="btn ghost" id="enemyGuideBtn">적 설명</button>
   <button class="btn ghost" id="achBtn">도전과제</button>
@@ -555,25 +541,6 @@
   </div>
   <div class="ebtns">
     <button class="btn ghost" id="duelClose">닫기</button>
-  </div>
-</div>
-
-<!-- 협동 모드 연결 화면: 방 코드로 최대 4명이 같은 방에 들어간다 -->
-<div class="screen hidden" id="coopScreen">
-  <div id="coopTitle">협동 모드</div>
-  <div id="coopSub">인터넷 중계 서버를 거쳐 최대 4명이 같은 웨이브를 함께 막습니다. 방장이 [방 만들기]로 만든 방 코드를 참가자들에게 알려 주고, 참가자들은 그 코드를 입력하고 [참가하기]를 누르세요.<br>
-    방장이 [시작]을 누르면 함께 시작합니다.</div>
-  <div id="coopStep">방 만들기 또는 참가하기를 고르세요.</div>
-  <input id="coopCode" maxlength="12" autocomplete="off" spellcheck="false" placeholder="방 코드">
-  <div id="coopPlayers"></div>
-  <div id="coopMsg"></div>
-  <div class="ebtns">
-    <button class="btn" id="coopHost">방 만들기</button>
-    <button class="btn ghost" id="coopJoin">참가하기</button>
-  </div>
-  <div class="ebtns">
-    <button class="btn hide" id="coopStart">시작</button>
-    <button class="btn ghost" id="coopClose">닫기</button>
   </div>
 </div>
 
@@ -625,7 +592,6 @@
   <button class="btn ghost" id="menuAch">도전과제</button>
   <button class="btn ghost" id="menuUpdate">업데이트 노트<span class="newTag">NEW</span></button>
   <button class="btn ghost" id="menuSettings">설정</button>
-  <button class="btn ghost hide" id="menuQuit">모드 나가기</button>
   <button class="btn ghost" id="menuClose">닫기</button>
 </div>
 
@@ -1817,7 +1783,7 @@ const dom = {
   start: $('startScreen'), over: $('overScreen'),
   startBest: $('startBest'), overBest: $('overBest'), newRun: $('newRun'), saveInfo: $('saveInfo'),
   linkCopy: $('linkCopy'), linkVal: $('linkVal'),
-  menu: $('menuScreen'), menuPerks: $('menuPerks'), menuAch: $('menuAch'), menuSettings: $('menuSettings'), menuClose: $('menuClose'), menuQuit: $('menuQuit'),
+  menu: $('menuScreen'), menuPerks: $('menuPerks'), menuAch: $('menuAch'), menuSettings: $('menuSettings'), menuClose: $('menuClose'),
   storyBox: $('storyBox'), storyTitle: $('storyTitle'), storyText: $('storyText'),
   winScreen: $('winScreen'), winText: $('winText'), winScore: $('winScore'), winKills: $('winKills'),
   winContinue: $('winContinue'), winRestart: $('winRestart'),
@@ -1830,8 +1796,6 @@ const dom = {
   duelBtn: $('duelBtn'), duel: $('duelScreen'), duelStep: $('duelStep'), duelCode: $('duelCode'), duelMsg: $('duelMsg'),
   duelHost: $('duelHost'), duelJoin: $('duelJoin'), duelClose: $('duelClose'),
   duelEnd: $('duelEndScreen'), duelEndTitle: $('duelEndTitle'), duelEndText: $('duelEndText'), duelAgain: $('duelAgain'), duelExit: $('duelExit'),
-  coopBtn: $('coopBtn'), coop: $('coopScreen'), coopStep: $('coopStep'), coopCode: $('coopCode'), coopPlayers: $('coopPlayers'), coopMsg: $('coopMsg'),
-  coopHost: $('coopHost'), coopJoin: $('coopJoin'), coopStart: $('coopStart'), coopClose: $('coopClose'), menuQuit: $('menuQuit'),
   settings: $('settingsScreen'), settingsBtn: $('settingsBtn'), startSettings: $('startSettings'),
   settingsClose: $('settingsClose'), sensRange: $('sensRange'), sensVal: $('sensVal'),
   btnLayoutOpen: $('btnLayoutOpen'), btnLayoutVal: $('btnLayoutVal'),
@@ -4943,21 +4907,11 @@ function fireWeapon() {
   if (foeDmg > 0) duelHitRemote(foeDmg, foeHead);
 
   let headKill = false;
-  // 협동 참가자: 적 미러에 맞힌 것은 피해 숫자만 모아 두었다가 방장에게 보낸다.
-  let ghostHits = null;
   hitsByEnemy.forEach((rec, e) => {
-    if (COOP.on && !COOP.host && e.ghost) {
-      if (!ghostHits) ghostHits = [];
-      ghostHits.push([e.uid, Math.round(rec.dmg), rec.head ? 1 : 0]);
-      showHitmark(rec.head);
-      if (rec.head) audio.head(); else audio.hit();
-      return;
-    }
     e.src = flame ? 'flame' : 'gun';
     if (flame) { e.burn = stats.burnTime; if (!(e.burnCd > 0)) e.burnCd = 0.5; }
     if (damageEnemy(e, rec.dmg, rec.head, player.pos, e.src) && rec.head) headKill = true;
   });
-  if (ghostHits) coopSend({ t: 'hitE', hits: ghostHits });
   // '헤드샷' 글자는 헤드샷으로 적을 죽였을 때만 보여 준다.
   if (headKill) showHeadText();
 
@@ -5097,15 +5051,13 @@ function hasLOS(e) {
 // 체력이 0이 되면 게임 오버다.
 function damagePlayer(amount, src) {
   if (!state.running) return;
-  // 협동에서 쓰러진 뒤 다시 일어나기 전에는 더 맞지 않는다.
-  if (COOP.on && COOP.deadT > 0) return;
   state.hp = Math.max(0, state.hp - amount);
   state.lastDamage = state.time;
   showDmgDir(src);
   audio.hurt();
   dom.dmgFlash.style.opacity = '0.8';
   updateHealth();
-  if (state.hp <= 0) { if (COOP.on) coopDie(); else endGame(); }
+  if (state.hp <= 0) endGame();
 }
 
 /* ---------------- 화면 표시 (HUD) ---------------- */
@@ -5130,13 +5082,6 @@ function updateStats() {
     if (DUEL.foeKills !== shownWave) { shownWave = DUEL.foeKills; dom.wave.textContent = DUEL.foeKills; }
     const sec = Math.max(0, Math.ceil(DUEL.timeLeft));
     if (sec !== shownPerkLeft) { shownPerkLeft = sec; dom.perkLeft.textContent = '남은 시간 ' + sec + '초'; }
-    return;
-  }
-  if (COOP.on && !COOP.host) {
-    // 협동 참가자: 방장이 보내 준 웨이브·점수·남은 적 수를 보여 준다.
-    if (COOP.hostScore !== shownScore) { shownScore = COOP.hostScore; dom.score.textContent = COOP.hostScore; }
-    if (COOP.hostWave !== shownWave) { shownWave = COOP.hostWave; dom.wave.textContent = COOP.hostWave; }
-    if (COOP.hostEnemies !== shownPerkLeft) { shownPerkLeft = COOP.hostEnemies; dom.perkLeft.textContent = '남은 적 ' + COOP.hostEnemies; }
     return;
   }
   if (state.score !== shownScore) { shownScore = state.score; dom.score.textContent = state.score; }
@@ -6026,7 +5971,7 @@ function updateGear() {
 
 // C 키 / C4 버튼: 설치된 C4가 없으면 설치 시작, 있으면 폭파.
 function c4Action() {
-  if (!state.running || state.paused || DUEL.on || COOP.on) return;
+  if (!state.running || state.paused || DUEL.on) return;
   if (c4Bomb) { triggerDetonate(); return; }
   startPlant();
 }
@@ -6244,7 +6189,7 @@ function tick() {
     if (state.fireCd > 0) state.fireCd -= dt;
     if (asNow > 0) asNow -= dt;
     if (asNow <= 0 && asBack) { const pw = asBack; asBack = null; selectWeapon(pw); }
-    if (state.fireCd <= 0 && state.reloading <= 0 && state.plant <= 0 && remoteT <= 0 && COOP.deadT <= 0) {
+    if (state.fireCd <= 0 && state.reloading <= 0 && state.plant <= 0 && remoteT <= 0) {
       if (state.weapon === 'knife') { if (meleeHold || shootHeld) knifeAttack(meleeHold || 'slash'); } else if (shootHeld) fireWeapon();
     }
 
@@ -6256,18 +6201,6 @@ function tick() {
     if (DUEL.on) {
       // 대전: 상대 아바타와 주고받기만 갱신한다(적·아이템·위험 지대 없음).
       updateDuel(dt);
-    } else if (COOP.on) {
-      // 협동: 아바타·적 미러·주고받기를 갱신하고, 적·웨이브는 방장만 움직인다.
-      updateCoop(dt);
-      if (COOP.host) {
-        updateEnemies(dt);
-        updateProjectiles(dt);
-        updateGrenades(dt);
-        updatePickups(dt);
-        updateC4(dt);
-        updateHazards(dt);
-        updateDifficulty(dt);
-      }
     } else {
       updateEnemies(dt);
       updateProjectiles(dt);
@@ -6355,7 +6288,7 @@ function duelMakeRemote() {
   const hitHead = new THREE.Mesh(GEO.hitHead, HIT_MAT); hitHead.position.y = 1.9; hitHead.userData = { part: 'head' };
   group.add(hitBody, hitHead);
   scene.add(group);
-  DUEL.remote = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: 0, y: 0, z: 10, tx: 0, ty: 0, tz: 10, yw: 0, tyw: 0 };
+  DUEL.remote = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: 0, z: 10, tx: 0, tz: 10, yw: 0, tyw: 0 };
 }
 
 // 상대 아바타를 무대에서 치운다.
@@ -6411,7 +6344,7 @@ function duelDie() {
   updateAmmo();
   showBanner('다시 출격!');
   // 새 위치를 바로 알려 상대 화면의 내 아바타도 그 자리로 옮긴다.
-  duelSend({ t: 's', x: +player.pos.x.toFixed(2), y: 0, z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+  duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
 }
 
 // 상대가 보낸 메시지 처리.
@@ -6452,8 +6385,8 @@ function duelRecv(msg) {
   if (msg.t === 's' && R) {
     const jump = Math.hypot(msg.x - R.tx, msg.z - R.tz) > 8;
     // 위치가 갑자기 크게 바뀌면(다시 출격) 보간하지 않고 바로 옮긴다.
-    if (jump) { R.x = msg.x; R.z = msg.z; R.y = 0; }
-    R.tx = msg.x; R.tz = msg.z; R.ty = msg.y || 0; R.tyw = msg.yw;
+    if (jump) { R.x = msg.x; R.z = msg.z; }
+    R.tx = msg.x; R.tz = msg.z; R.tyw = msg.yw;
     if (msg.k > DUEL.foeKills) {
       DUEL.foeKills = msg.k;
       if (!DUEL.ended && DUEL.foeKills >= DUEL.winKills) duelEnd('lose');
@@ -6588,7 +6521,6 @@ function startDuelMatch() {
   duelMakeRemote();
   const R = DUEL.remote;
   R.x = R.tx = 0;
-  R.y = R.ty = 0;
   R.z = R.tz = -10 * side;
   R.yw = R.tyw = side < 0 ? 0 : Math.PI;
   R.group.position.set(R.x, 0, R.z);
@@ -6617,11 +6549,9 @@ function updateDuel(dt) {
     const k = Math.min(1, dt * 14);
     R.x += (R.tx - R.x) * k;
     R.z += (R.tz - R.z) * k;
-    // 점프 높이: 위아래로 튀는 동작이 끊겨 보이지 않게 조금 빠르게 따라간다.
-    R.y += (R.ty - R.y) * Math.min(1, dt * 20);
     const dy = Math.atan2(Math.sin(R.tyw - R.yw), Math.cos(R.tyw - R.yw));
     R.yw += dy * Math.min(1, dt * 16);
-    R.group.position.set(R.x, R.y, R.z);
+    R.group.position.set(R.x, 0, R.z);
     R.group.rotation.y = R.yw + Math.PI;
   }
   if (DUEL.ended) return;
@@ -6629,7 +6559,7 @@ function updateDuel(dt) {
   DUEL.sendT -= dt;
   if (DUEL.sendT <= 0) {
     DUEL.sendT = 0.05;
-    duelSend({ t: 's', x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
+    duelSend({ t: 's', x: +player.pos.x.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3), k: DUEL.myKills });
   }
   if (DUEL.foeKills >= DUEL.winKills) { duelEnd('lose'); return; }
   if (DUEL.timeLeft <= 0) {
@@ -6766,579 +6696,6 @@ dom.duelAgain.addEventListener('click', (e) => {
   startDuelMatch();
 });
 dom.duelExit.addEventListener('click', (e) => { e.stopPropagation(); duelExit(); });
-
-/* ---------------- 협동 모드 (최대 4인, WebSocket 중계 서버) ---------------- */
-// 같은 방에 최대 4명이 들어가 웨이브를 함께 막는다.
-// 방장 기기가 적·웨이브·아이템을 움직이고, 15Hz로 적 목록을 참가자에게 보낸다.
-// 참가자는 적을 화면에만 따라 그려 두고, 자기 총이 맞힌 적의 피해를 방장에게 보내면 방장이 피해를 넣는다.
-// 각자 자기 캐릭터를 움직이고 위치·점프 높이를 20Hz로 서로 보낸다. 쓰러지면 3초 뒤 내 출발 위치에서 다시 일어난다.
-// v1 규칙: 퍽 선택·무기 해금·C4·아이템 줍기는 방장만 쓴다. 참가자는 적이 가까이 붙으면 0.5초마다 조금씩 다친다.
-const COOP = {
-  on: false,       // 협동 경기 중인지
-  host: false,     // 내가 방장인지(0번 자리)
-  ws: null,        // 중계 서버와 이어진 WebSocket
-  room: '',        // 방 코드
-  pid: '',         // 내 참가자 번호(4자)
-  stage: 'idle',   // idle | connecting | lobby | play
-  players: [],     // 방 참가자 pid 목록(방장이 정한다. 0번이 방장)
-  remotes: {},     // pid -> 상대 아바타 { group, hits, mats, x, y, z, tx, ty, tz, yw, tyw }
-  ghosts: {},      // uid -> 손님 화면의 적 미러 { e, kind, boss, tx, tz, trot }
-  sendT: 0, snapT: 0, deadT: 0, hurtT: 0, hostT: 0, uid: 0,
-  hostWave: 1, hostScore: 0, hostEnemies: 0,
-  waitTimer: 0, hbTimer: 0,
-};
-
-// 참가자 자리별 출발 위치(남쪽)와 캐릭터 색(몸 색·발광, 갑옷 색·발광).
-const COOP_SPAWNS = [[0, -10], [-4, -11], [4, -11], [0, -13]];
-const COOP_STYLES = [
-  [0x39c5ff, 0x0b3550, 0xd9fbff, 0x2a6f8a],
-  [0xff9a3c, 0x3a1d05, 0xffd9a8, 0x5a3510],
-  [0x6dff8f, 0x0b3518, 0xd0ffd9, 0x226b38],
-  [0xff6ad5, 0x3a0b2c, 0xffd0f0, 0x6b1f55],
-];
-
-// 새 참가자 번호(4자)를 만든다.
-function coopNewPid() { return Math.random().toString(36).slice(2, 6).toUpperCase(); }
-// 내 자리 번호(0~3). 방 목록에서 내 순서를 쓴다.
-function coopSlot(pid) { const i = COOP.players.indexOf(pid); return i < 0 ? 0 : i % 4; }
-// 자리 번호의 출발 위치.
-function coopSpawn(slot) { const s = COOP_SPAWNS[slot % 4]; return { x: s[0], z: s[1] }; }
-// 연결 화면의 안내 문구를 바꾼다.
-function setCoopMsg(text) { dom.coopMsg.textContent = text; }
-
-// 방 참가자 목록 글자를 다시 그린다.
-function coopRenderLobby() {
-  const list = COOP.players.length ? COOP.players : [COOP.pid];
-  const names = list.map((pid, i) => (i === 0 ? '방장' : '참가자 ' + (i + 1)) + (pid === COOP.pid ? '(나)' : ''));
-  dom.coopPlayers.textContent = '참가자 ' + Math.min(4, list.length) + ' / 4 — ' + names.join(' · ');
-}
-
-// 방장이 참가자 목록을 모두에게 알린다.
-function coopBroadcastLobby() { coopRenderLobby(); coopSend({ type: 'lobby', players: COOP.players.slice(0, 4) }); }
-
-// 중계 서버로 메시지를 보낸다(room을 함께 담는다).
-function coopSend(msg) {
-  const ws = COOP.ws;
-  if (!ws || ws.readyState !== 1) return;
-  msg.room = COOP.room;
-  try { ws.send(JSON.stringify(msg)); } catch (e) { /* 보내지 못한 것은 다음 번에 맡긴다 */ }
-}
-
-// 이전 연결을 조용히 닫는다. 열려 있으면 나감(bye)을 알린다.
-function coopResetLink() {
-  const ws = COOP.ws;
-  clearTimeout(COOP.waitTimer);
-  COOP.waitTimer = 0;
-  COOP.ws = null;
-  COOP.stage = 'idle';
-  if (ws) {
-    if (ws.readyState === 1 && COOP.room) {
-      try { ws.send(JSON.stringify({ type: 'bye', room: COOP.room, pid: COOP.pid, host: COOP.host ? 1 : 0 })); } catch (e) { /* 이미 끊김 */ }
-    }
-    ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
-    try { ws.close(); } catch (e) { /* 이미 닫힘 */ }
-  }
-  COOP.room = '';
-}
-
-// 중계 서버에 방으로 들어간다. host=true면 방장.
-function coopConnect(room, host) {
-  coopResetLink();
-  COOP.host = host;
-  COOP.room = room;
-  COOP.pid = coopNewPid();
-  COOP.players = [];
-  dom.coopCode.value = room;
-  dom.coopStart.classList.toggle('hide', !host);
-  dom.coopStep.textContent = '방 코드: ' + room + ' — ' + (host ? '참가자를 기다리는 중…' : '방장을 찾는 중…');
-  setCoopMsg('');
-  coopRenderLobby();
-  let ws;
-  try { ws = new WebSocket(RELAY_URL); } catch (e) { coopLinkLost('중계 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도하세요.'); return; }
-  COOP.ws = ws;
-  COOP.stage = 'connecting';
-  ws.onopen = () => {
-    if (COOP.ws !== ws) return;
-    COOP.stage = 'lobby';
-    if (host) { COOP.players = [COOP.pid]; }
-    // 내가 방에 들어왔다고 알린다(방장은 host:1).
-    coopSend({ type: 'hello', host: host ? 1 : 0, pid: COOP.pid });
-    if (host) coopBroadcastLobby();
-    coopRenderLobby();
-  };
-  ws.onmessage = (e) => { try { coopRecv(JSON.parse(e.data)); } catch (err) { /* 망가진 메시지는 무시 */ } };
-  ws.onerror = () => { /* 끊기면 onclose에서 안내한다 */ };
-  ws.onclose = () => {
-    if (COOP.ws !== ws) return;
-    COOP.ws = null;
-    if (COOP.on) coopPeerLeft('중계 서버와 연결이 끊겼습니다.');
-    else if (COOP.stage !== 'idle') coopLinkLost('중계 서버와 연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 시도하세요.');
-  };
-}
-
-// 연결이 끊겼을 때(대기 중): 연결 화면으로 돌아가 안내한다.
-function coopLinkLost(text) {
-  if (COOP.on) { coopPeerLeft(text); return; }
-  if (COOP.stage !== 'idle') {
-    coopResetLink();
-    dom.coopStart.classList.add('hide');
-    dom.coopStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
-    setCoopMsg(text);
-  }
-}
-
-// 방장: 새 방 코드를 만들어 방을 연다.
-function coopCreateRoom() {
-  const room = duelNewRoomCode();
-  coopConnect(room, true);
-  if (COOP.ws) setCoopMsg('참가자들에게 방 코드 ' + room + '을 알려 주세요. 최대 4명까지 들어올 수 있습니다.');
-}
-
-// 참가자: 입력한 방 코드로 들어간다.
-function coopJoinRoom() {
-  const room = duelCleanRoom(dom.coopCode.value);
-  dom.coopCode.value = room;
-  if (room.length < 2) { setCoopMsg('방 코드를 입력하세요(영문·숫자 2~12자).'); return; }
-  coopConnect(room, false);
-  if (COOP.ws) setCoopMsg('방 코드 ' + room + '에 들어가는 중…');
-}
-
-// 상대 아바타(자리별 색이 다른 블록 인간)를 만든다.
-function coopMakeAvatar(pid) {
-  if (COOP.remotes[pid]) return;
-  const st = COOP_STYLES[coopSlot(pid) % 4];
-  const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: st[0], emissive: st[1] });
-  const armorMat = new THREE.MeshLambertMaterial({ color: st[2], emissive: st[3] });
-  const legL = new THREE.Mesh(GEO.leg, bodyMat); legL.position.set(-0.19, 0.43, 0);
-  const legR = new THREE.Mesh(GEO.leg, bodyMat); legR.position.set(0.19, 0.43, 0);
-  const torso = new THREE.Mesh(GEO.torso, armorMat); torso.position.set(0, 1.22, 0);
-  const shoulder = new THREE.Mesh(GEO.shoulder, bodyMat); shoulder.position.set(0, 1.55, 0);
-  const head = new THREE.Mesh(GEO.head, armorMat); head.position.set(0, 1.86, 0);
-  const visor = new THREE.Mesh(GEO.visor, EYE_MAT); visor.position.set(0, 1.88, 0.215);
-  const armL = new THREE.Mesh(GEO.arm, bodyMat); armL.position.set(-0.42, 1.25, 0.02);
-  const armR = new THREE.Mesh(GEO.arm, bodyMat); armR.position.set(0.42, 1.25, 0.05);
-  const gun = new THREE.Mesh(GEO.gun, armorMat); gun.position.set(0.3, 1.05, 0.32);
-  group.add(legL, legR, torso, shoulder, head, visor, armL, armR, gun);
-  // 총알 판정 상자(상대를 쏘는 용도는 없지만 모양을 맞춰 둔다).
-  const hitBody = new THREE.Mesh(GEO.hitBody, HIT_MAT); hitBody.position.y = 1.05; hitBody.userData = { part: 'body' };
-  const hitHead = new THREE.Mesh(GEO.hitHead, HIT_MAT); hitHead.position.y = 1.9; hitHead.userData = { part: 'head' };
-  group.add(hitBody, hitHead);
-  const sp = coopSpawn(coopSlot(pid));
-  group.position.set(sp.x, 0, sp.z);
-  group.rotation.y = Math.PI + Math.PI;
-  scene.add(group);
-  COOP.remotes[pid] = { group, hits: [hitBody, hitHead], mats: [bodyMat, armorMat], x: sp.x, y: 0, z: sp.z, tx: sp.x, ty: 0, tz: sp.z, yw: Math.PI, tyw: Math.PI };
-}
-
-// 상대 아바타를 치운다.
-function coopRemoveAvatar(pid) {
-  const r = COOP.remotes[pid];
-  if (!r) return;
-  scene.remove(r.group);
-  for (const m of r.mats) m.dispose();
-  delete COOP.remotes[pid];
-}
-
-// 방 목록에 맞춰 상대 아바타를 만들고, 나간 사람 아바타는 치운다.
-function coopSyncAvatars() {
-  for (const pid of COOP.players) if (pid && pid !== COOP.pid) coopMakeAvatar(pid);
-  for (const pid in COOP.remotes) if (COOP.players.indexOf(pid) < 0) coopRemoveAvatar(pid);
-}
-
-// 손님 화면의 적 미러 하나를 치운다(터지는 불꽃만 남긴다).
-function coopRemoveGhost(uid) {
-  const g = COOP.ghosts[uid];
-  if (!g) return;
-  delete COOP.ghosts[uid];
-  const e = g.e;
-  e.alive = false;
-  scene.remove(e.group);
-  e.mats.forEach((m) => m.dispose());
-  for (let i = enemyHitboxes.length - 1; i >= 0; i--) {
-    if (enemyHitboxes[i].userData.enemy === e) enemyHitboxes.splice(i, 1);
-  }
-  const k = enemies.indexOf(e);
-  if (k >= 0) enemies.splice(k, 1);
-  spawnSparks(new THREE.Vector3(g.tx, 1, g.tz), 0xff7040, 6, 3.5);
-}
-
-// 손님: 방장이 보낸 적 목록으로 화면의 적 미러를 맞춘다.
-function coopApplySnapshot(msg) {
-  if (COOP.host) return;
-  if (msg.w && msg.w !== COOP.hostWave) {
-    if (msg.w > COOP.hostWave) showBanner('WAVE ' + msg.w);
-    COOP.hostWave = msg.w;
-  }
-  COOP.hostScore = msg.sc || 0;
-  const list = msg.list || [];
-  COOP.hostEnemies = list.length;
-  const seen = {};
-  for (const it of list) {
-    const uid = it[0], kind = it[1], x = it[2], z = it[3], rot = it[4];
-    seen[uid] = 1;
-    const g = COOP.ghosts[uid];
-    if (g) { g.tx = x; g.tz = z; g.trot = rot; continue; }
-    // 새 적 미러: 모습과 판정 상자만 만들고, 움직임·공격은 방장 기기를 따른다.
-    const boss = kind === 'bossN' || kind === 'bossP';
-    const e = spawnEnemy(boss ? 'shield' : kind);
-    if (boss) e.group.scale.setScalar(2.0);
-    e.ghost = true;
-    e.uid = uid;
-    e.alive = true;
-    e.group.position.set(x, 0, z);
-    e.group.rotation.y = rot;
-    COOP.ghosts[uid] = { e, kind, boss, tx: x, tz: z, trot: rot };
-  }
-  for (const uid in COOP.ghosts) if (!seen[uid]) coopRemoveGhost(uid);
-}
-
-// 협동 경기 시작(방장·참가자 모두). resetRun으로 판을 비운 뒤 협동용으로 맞춘다.
-function coopBegin() {
-  audio.init();
-  resetRun();
-  // 적·아이템·위험 지대를 모두 치운다(방장은 아래에서 다시 소환한다).
-  for (let i = 0; i < enemies.length; i++) {
-    scene.remove(enemies[i].group);
-    enemies[i].mats.forEach((m) => m.dispose());
-  }
-  enemies.length = 0;
-  enemyHitboxes.length = 0;
-  for (let i = 0; i < pickups.length; i++) scene.remove(pickups[i].group);
-  pickups.length = 0;
-  clearHazards();
-
-  COOP.on = true;
-  COOP.stage = 'play';
-  COOP.deadT = 0; COOP.hurtT = 0; COOP.sendT = 0; COOP.snapT = 0; COOP.hostT = 0; COOP.uid = 0;
-  // 탭이 가려져 게임 화면이 멈춰 있어도 방장이 살아 있다는 신호를 1초마다 보낸다(참가자가 방장 이탈로 오해하지 않게).
-  if (!COOP.hbTimer) {
-    COOP.hbTimer = setInterval(() => { if (COOP.on && COOP.host) coopSend({ t: 'hb' }); }, 1000);
-  }
-  COOP.hostWave = 1; COOP.hostScore = 0; COOP.hostEnemies = 0;
-  for (const k in COOP.ghosts) coopRemoveGhost(k);
-
-  // 내 출발 위치(내 자리 번호 기준).
-  const sp = coopSpawn(coopSlot(COOP.pid));
-  player.pos.set(sp.x, 0, sp.z);
-  relocate(player.pos, CFG.player.radius);
-  player.yaw = Math.PI;
-  player.pitch = 0; player.vy = 0; player.y = 0; player.bob = 0;
-
-  coopSyncAvatars();
-  shownHP = -1;
-  shownAmmo = -1;
-  shownScore = -1;
-  shownWave = -1;
-  shownWeapon = '';
-  shownPerkLeft = -1;
-  updateHealth();
-  updateAmmo();
-  updateWeaponUI();
-  updateStats();
-
-  dom.coop.classList.add('hidden');
-  dom.menuQuit.classList.remove('hide');
-  startRun();
-  clearURL();
-  dom.hint.textContent = '협동 모드(최대 4인) · 같이 웨이브를 막습니다 · 쓰러지면 3초 뒤 내 출발 위치에서 다시 출격 · C4 사용 불가';
-  dom.hint.style.opacity = '1';
-  hintTimer = 8;
-  if (COOP.host) {
-    // 방장 기기가 적을 움직인다. 보통 웨이브처럼 첫 적 3마리를 소환한다.
-    for (let i = 0; i < 3; i++) spawnEnemy();
-    showBanner('협동 시작! · WAVE 1');
-  } else {
-    showBanner('협동 시작!');
-  }
-}
-
-// 협동 한 프레임 처리: 아바타·적 미러 보간, 피해, 부활, 위치와 적 목록 보내기.
-function updateCoop(dt) {
-  // 상대 아바타 보간.
-  for (const pid in COOP.remotes) {
-    const r = COOP.remotes[pid];
-    const k = Math.min(1, dt * 14);
-    r.x += (r.tx - r.x) * k;
-    r.z += (r.tz - r.z) * k;
-    r.y += (r.ty - r.y) * Math.min(1, dt * 20);
-    const dy = Math.atan2(Math.sin(r.tyw - r.yw), Math.cos(r.tyw - r.yw));
-    r.yw += dy * Math.min(1, dt * 16);
-    r.group.position.set(r.x, r.y, r.z);
-    r.group.rotation.y = r.yw + Math.PI;
-  }
-
-  if (!COOP.host) {
-    // 손님: 적 미러를 방장이 보낸 위치로 옮긴다.
-    for (const uid in COOP.ghosts) {
-      const g = COOP.ghosts[uid], gp = g.e.group.position;
-      const k = Math.min(1, dt * 12);
-      gp.x += (g.tx - gp.x) * k;
-      gp.z += (g.tz - gp.z) * k;
-      const dy = Math.atan2(Math.sin(g.trot - g.e.group.rotation.y), Math.cos(g.trot - g.e.group.rotation.y));
-      g.e.group.rotation.y += dy * Math.min(1, dt * 10);
-    }
-    // 손님 피해: 가까이 붙은 적에게 0.5초마다 조금씩 다친다(적의 사격·근접 공격은 방장 기기가 계산한다).
-    if (COOP.deadT <= 0) {
-      COOP.hurtT -= dt;
-      if (COOP.hurtT <= 0) {
-        COOP.hurtT = 0.5;
-        let near = null, nd = 1e9;
-        for (const uid in COOP.ghosts) {
-          const g = COOP.ghosts[uid], gp = g.e.group.position;
-          const d = Math.hypot(gp.x - player.pos.x, gp.z - player.pos.z);
-          if (d < (g.boss ? 2.6 : 1.6) && d < nd) { nd = d; near = { x: gp.x, z: gp.z, boss: g.boss }; }
-        }
-        if (near) {
-          state.hp = Math.max(0, state.hp - (near.boss ? 10 : 6));
-          state.lastDamage = state.time;
-          showDmgDir(near);
-          audio.hurt();
-          dom.dmgFlash.style.opacity = '0.8';
-          updateHealth();
-          if (state.hp <= 0) coopDie();
-        }
-      }
-    }
-    // 방장이 5초 넘게 적 목록을 안 보내면 나간 것으로 본다.
-    COOP.hostT += dt;
-    if (COOP.hostT > 5) { COOP.hostT = 0; coopPeerLeft('방장이 나갔습니다.'); return; }
-  }
-
-  // 쓰러진 뒤 3초가 지나면 내 출발 위치에서 다시 일어난다.
-  if (COOP.deadT > 0) {
-    COOP.deadT -= dt;
-    if (COOP.deadT <= 0) {
-      COOP.deadT = 0;
-      const sp = coopSpawn(coopSlot(COOP.pid));
-      player.pos.set(sp.x, 0, sp.z);
-      relocate(player.pos, CFG.player.radius);
-      player.yaw = Math.PI;
-      player.pitch = 0; player.vy = 0; player.y = 0;
-      state.hp = stats.maxHp;
-      state.lastDamage = -99;
-      state.reloading = 0;
-      state.ammo = magSize(state.weapon);
-      updateHealth();
-      updateAmmo();
-      showBanner('다시 출격!');
-    }
-  }
-
-  // 내 위치를 20Hz로 보낸다.
-  COOP.sendT -= dt;
-  if (COOP.sendT <= 0) {
-    COOP.sendT = 0.05;
-    coopSend({ t: 's', pid: COOP.pid, x: +player.pos.x.toFixed(2), y: +player.y.toFixed(2), z: +player.pos.z.toFixed(2), yw: +player.yaw.toFixed(3) });
-  }
-
-  // 방장: 적 목록을 15Hz로 보낸다. 각 적에는 한 번 정한 번호(uid)를 붙여 두고 계속 쓴다.
-  if (COOP.host) {
-    COOP.snapT -= dt;
-    if (COOP.snapT <= 0) {
-      COOP.snapT = 0.066;
-      const list = [];
-      for (const e of enemies) {
-        if (!e.alive) continue;
-        if (!e.uid) e.uid = ++COOP.uid;
-        const kind = e.boss ? (e.kind === 'pyro' ? 'bossP' : 'bossN') : e.type;
-        list.push([e.uid, kind, Math.round(e.group.position.x * 20) / 20, Math.round(e.group.position.z * 20) / 20, Math.round(e.group.rotation.y * 100) / 100]);
-      }
-      coopSend({ t: 'e', w: state.wave, sc: state.score, list });
-    }
-  }
-}
-
-// 협동에서 쓰러졌을 때: 3초 동안 못 싸우고 내 출발 위치에서 다시 일어난다.
-function coopDie() {
-  if (COOP.deadT > 0) return;
-  COOP.deadT = 3;
-  state.hp = 0;
-  state.lastDamage = state.time;
-  updateHealth();
-  showBanner('쓰러짐! 3초 뒤 다시 출격');
-}
-
-// 방장·참가자가 보낸 메시지 처리.
-function coopRecv(msg) {
-  if (!msg || typeof msg !== 'object') return;
-  // 연결 협의: hello=방에 들어왔다는 알림, lobby=방장이 보내는 참가자 목록, begin=시작, busy=이미 시작한 방.
-  if (msg.type === 'hello') {
-    if (COOP.stage !== 'lobby') {
-      if (COOP.host && COOP.stage === 'play') coopSend({ type: 'busy' });
-      return;
-    }
-    if (COOP.host) {
-      if (msg.pid && COOP.players.indexOf(msg.pid) < 0 && COOP.players.length < 4) {
-        COOP.players.push(msg.pid);
-        coopBroadcastLobby();
-      } else if (msg.pid) {
-        coopBroadcastLobby();
-      }
-    } else if (msg.host) {
-      // 방장이 들어왔다: 내가 왔다는 알림을 다시 보내 방 목록에 들어가게 한다.
-      coopSend({ type: 'hello', host: 0, pid: COOP.pid });
-    }
-    return;
-  }
-  if (msg.type === 'lobby') {
-    if (COOP.stage !== 'lobby' || !Array.isArray(msg.players)) return;
-    COOP.players = msg.players.slice(0, 4);
-    if (COOP.players.indexOf(COOP.pid) < 0) {
-      if (COOP.players.length >= 4) setCoopMsg('방이 가득 찼습니다(최대 4명). 다른 방 코드로 시도하세요.');
-      return;
-    }
-    const i = COOP.players.indexOf(COOP.pid);
-    dom.coopStep.textContent = '방 코드: ' + COOP.room + ' — ' + (i === 0 ? '방장' : '참가자 ' + (i + 1)) + ' · 시작을 기다리는 중…';
-    coopRenderLobby();
-    return;
-  }
-  if (msg.type === 'busy') {
-    if (COOP.stage === 'lobby' && !COOP.on) setCoopMsg('이미 경기가 시작된 방입니다. 방장에게 새 방 코드를 받으세요.');
-    return;
-  }
-  if (msg.type === 'begin') {
-    if (COOP.on) return;
-    if (Array.isArray(msg.players) && msg.players.length) COOP.players = msg.players.slice(0, 4);
-    coopBegin();
-    return;
-  }
-  if (msg.type === 'bye') {
-    const pid = msg.pid;
-    if (COOP.on) {
-      if (!COOP.host && msg.host) { coopPeerLeft('방장이 나갔습니다.'); return; }
-      if (COOP.host && pid) {
-        const i = COOP.players.indexOf(pid);
-        if (i > 0) COOP.players.splice(i, 1);
-        coopBroadcastLobby();
-      }
-      if (pid && pid !== COOP.pid) coopRemoveAvatar(pid);
-    } else if (COOP.stage === 'lobby' && pid) {
-      if (COOP.host) {
-        const i = COOP.players.indexOf(pid);
-        if (i > 0) { COOP.players.splice(i, 1); coopBroadcastLobby(); }
-      } else if (msg.host) {
-        dom.coopStep.textContent = '방장이 나갔습니다. 방 코드를 확인하고 다시 시도하세요.';
-      }
-    }
-    return;
-  }
-  if (msg.t === 's') {
-    const r = COOP.remotes[msg.pid];
-    if (r) {
-      if (Math.hypot(msg.x - r.tx, msg.z - r.tz) > 8) { r.x = msg.x; r.z = msg.z; r.y = 0; }
-      r.tx = msg.x; r.tz = msg.z; r.ty = msg.y || 0; r.tyw = msg.yw;
-    }
-    return;
-  }
-  if (msg.t === 'e') {
-    COOP.hostT = 0;
-    coopApplySnapshot(msg);
-    return;
-  }
-  if (msg.t === 'hb') {
-    COOP.hostT = 0;
-    return;
-  }
-  if (msg.t === 'hitE' && COOP.host) {
-    // 참가자가 맞힌 적: 방장이 피해를 넣는다.
-    const hits = Array.isArray(msg.hits) ? msg.hits : [];
-    for (const h of hits) {
-      const e = enemies.find((en) => en.alive && en.uid === h[0]);
-      if (!e) continue;
-      damageEnemy(e, h[1], !!h[2], e.group.position, 'gun');
-    }
-    return;
-  }
-}
-
-// 협동을 끝내고 시작 화면으로 돌아간다.
-function coopExit() {
-  coopResetLink();
-  clearInterval(COOP.hbTimer);
-  COOP.hbTimer = 0;
-  COOP.on = false;
-  COOP.deadT = 0;
-  COOP.players = [];
-  for (const pid in COOP.remotes) coopRemoveAvatar(pid);
-  for (const k in COOP.ghosts) coopRemoveGhost(k);
-  state.running = false;
-  state.paused = false;
-  document.body.classList.remove('playing');
-  shootHeld = false;
-  endStick();
-  dom.fire.classList.remove('on');
-  dom.menu.classList.add('hidden');
-  dom.menuQuit.classList.add('hide');
-  dom.coop.classList.add('hidden');
-  dom.duelEnd.classList.add('hidden');
-  dom.start.classList.remove('hidden');
-  if (duelHintSaved) { dom.hint.textContent = DUEL.hint0; hintTimer = 0; dom.hint.style.opacity = '0'; }
-  clearURL();
-  shownHP = shownScore = shownWave = shownAmmo = -1;
-  shownWeapon = '';
-  shownPerkLeft = -1;
-  dom.perkLeft.textContent = '퍽까지 ' + Math.max(0, state.nextPerkAt - state.totalKills);
-  duelHudLabels(false);
-  updateHealth();
-  updateAmmo();
-  updateWeaponUI();
-  updateStats();
-  showStartUI(pendingSave);
-  if (document.pointerLockElement === canvas && document.exitPointerLock) document.exitPointerLock();
-}
-
-// 협동 중 상대가 나가거나 연결이 끊겼을 때: 정리하고 안내 화면을 띄운다.
-function coopPeerLeft(text) {
-  coopExit();
-  dom.start.classList.add('hidden');
-  dom.duelEndTitle.textContent = '협동 종료';
-  dom.duelEndText.textContent = text + ' · 확인을 누르면 시작 화면으로 돌아갑니다.';
-  dom.duelAgain.classList.add('hide');
-  dom.duelEnd.classList.remove('hidden');
-}
-
-// 시작 화면의 협동 버튼: 협동 연결 화면을 연다.
-function coopOpen() {
-  if (!duelHintSaved) { DUEL.hint0 = dom.hint.textContent; duelHintSaved = true; }
-  coopResetLink();
-  COOP.on = false;
-  COOP.players = [];
-  dom.coopCode.value = '';
-  dom.coopStart.classList.add('hide');
-  dom.coopPlayers.textContent = '';
-  dom.coopStep.textContent = '방 만들기 또는 참가하기를 고르세요.';
-  setCoopMsg('방장은 [방 만들기]로 방 코드를 만들고, 참가자들은 그 코드를 입력하고 [참가하기]를 누르세요. 방장이 [시작]을 누르면 함께 시작합니다.');
-  dom.start.classList.add('hidden');
-  dom.coop.classList.remove('hidden');
-}
-
-// 협동 연결 화면 닫기: 시작 화면으로 돌아간다.
-function coopCloseScreen() {
-  coopResetLink();
-  dom.coop.classList.add('hidden');
-  dom.start.classList.remove('hidden');
-  showStartUI(pendingSave);
-}
-
-// 협동 버튼 연결.
-dom.coopBtn.addEventListener('click', (e) => { e.stopPropagation(); coopOpen(); });
-dom.coopClose.addEventListener('click', (e) => { e.stopPropagation(); coopCloseScreen(); });
-dom.coopHost.addEventListener('click', (e) => { e.stopPropagation(); coopCreateRoom(); });
-dom.coopJoin.addEventListener('click', (e) => { e.stopPropagation(); coopJoinRoom(); });
-dom.coopStart.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (!COOP.host || COOP.stage !== 'lobby' || !COOP.ws) return;
-  COOP.players = COOP.players.length ? COOP.players : [COOP.pid];
-  coopSend({ type: 'begin', players: COOP.players.slice(0, 4) });
-  coopBegin();
-});
-// Esc 메뉴의 '모드 나가기' 버튼: 대전·협동 중일 때만 보인다.
-dom.menuQuit.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (DUEL.on) duelExit();
-  else if (COOP.on) coopExit();
-});
 
 /* ---------------- 게임 흐름 (시작·멈춤·종료) ---------------- */
 // 새 판을 위해 모든 것을 처음 상태로 되돌린다.
@@ -7662,8 +7019,6 @@ function closePerkList() {
 function openMenu() {
   if (!state.running || !dom.perks.classList.contains('hidden') || !dom.over.classList.contains('hidden') || !dom.winScreen.classList.contains('hidden')) return;
   pauseUI();
-  // 대전·협동 중에는 메뉴에 '모드 나가기' 버튼을 보여 준다.
-  dom.menuQuit.classList.toggle('hide', !(DUEL.on || COOP.on));
   dom.menu.classList.remove('hidden');
 }
 // Esc 메뉴를 닫고 게임을 다시 시작한다.
@@ -7866,15 +7221,9 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = 'a84673a2';
+const APP_VER = '4be8a748';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
-  { v: 'Ver 3.1 (시험판)', d: '2027년 1월 1일', b: [
-    '협동 모드 추가 (시험판, 최대 4인): 시작 화면의 "협동 모드"에서 방 코드로 최대 4명이 같은 방에 들어가 웨이브를 함께 막습니다',
-    '방장이 [시작]을 누르면 시작하고, 방장 기기가 적·웨이브를 움직이며 참가자들의 피해를 대신 계산합니다',
-    '쓰러지면 3초 뒤 내 출발 위치에서 다시 출격합니다. Esc 메뉴의 "모드 나가기"로 끝낼 수 있습니다',
-    '시험판 제한: 퍽 선택·무기 해금·C4·아이템 줍기는 방장만 쓰고, 참가자는 적이 가까이 붙으면 조금씩 다칩니다',
-  ] },
   { v: 'Ver 3.0 (시험판)', d: '2027년 1월 1일', b: [
     '1대1 대전 추가 (시험판): 시작 화면의 "1대1 대전"에서 방 코드로 같은 방에 들어가 중계 서버를 거쳐 1대1로 싸웁니다',
     '대전 규칙: 소총 고정·예비 탄약 무한, 먼저 10킬 또는 3분 뒤 점수 높은 쪽 승리, 지면 바로 내 출발 위치에서 다시 시작',
