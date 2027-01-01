@@ -500,7 +500,7 @@
     <div><b>클릭</b> 사격</div>
     <div><b>R</b> 장전</div>
     <div><b>Space</b> 점프</div>
-    <div><b>1 2 3 4 5</b> 무기</div>
+    <div><b>1 2 3 4 5 6 7 8</b> 무기</div>
     <div><b>Q / 휠</b> 교체</div>
     <div><b>C</b> C4</div>
   </div>
@@ -1654,6 +1654,14 @@ const WEAPONS = {
     name: '레일건', rate: 0.85, mag: 5, reload: 1.7, damage: 180, headMul: 2.0,
     spread: 0.0004, kick: 0.032, sway: 0.004, recoil: 3.0, range: 120, pierce: true,
   },
+  smg: {
+    name: '기관단총', rate: 0.062, mag: 42, reload: 1.25, damage: 18, headMul: 2.0,
+    spread: 0.0075, kick: 0.0045, sway: 0.007, recoil: 0.85,
+  },
+  grenade: {
+    name: '유탄발사기', rate: 0.95, mag: 4, reload: 2.2, damage: 150, headMul: 1,
+    spread: 0.003, kick: 0.028, sway: 0.006, recoil: 3.2, range: 60, blast: 6.5,
+  },
   knife: { name: '나이프', rate: 0.3, mag: 1, reload: 0, damage: 40, headMul: 1 },
 };
 
@@ -1661,8 +1669,10 @@ const WEAPONS = {
 // 소총·권총·샷건은 처음부터 있고, 화염방사기와 레일건은 얻은 뒤에만 들어가며, 나이프는 항상 마지막이다.
 function weaponList() {
   const list = ['rifle', 'pistol', 'shotgun'];
+  if (state.smg) list.push('smg');
   if (state.flame) list.push('flame');
   if (state.rail) list.push('rail');
+  if (state.grenade) list.push('grenade');
   list.push('knife');
   return list;
 }
@@ -1670,9 +1680,9 @@ function weaponList() {
 // 퍽으로 바뀌는 플레이어 능력치.
 // dmg/rate/magAdd/pelletAdd는 무기별 값이고, 나머지(maxHp·speed·reload·regen·head·burnTime)는 공통 값이다.
 const stats = {
-  dmg: { rifle: 1, pistol: 1, shotgun: 1, flame: 1, rail: 1 },
-  rate: { rifle: 1, pistol: 1, shotgun: 1, flame: 1, rail: 1 },
-  magAdd: { rifle: 0, pistol: 0, shotgun: 0, flame: 0, rail: 0 },
+  dmg: { rifle: 1, pistol: 1, shotgun: 1, flame: 1, rail: 1, smg: 1, grenade: 1 },
+  rate: { rifle: 1, pistol: 1, shotgun: 1, flame: 1, rail: 1, smg: 1, grenade: 1 },
+  magAdd: { rifle: 0, pistol: 0, shotgun: 0, flame: 0, rail: 0, smg: 0, grenade: 0 },
   pelletAdd: { shotgun: 0 },
   maxHp: 100,
   speed: 1,
@@ -1817,6 +1827,12 @@ const audio = {
     } else if (id === 'pistol') {
       this.burst(0.18, 1450, 200, 0.36, 1.1);
       this.tone('square', 340, 85, 0.13, 0.17);
+    } else if (id === 'smg') {
+      this.burst(0.07, 2300, 420, 0.22, 1.0);
+      this.tone('square', 260, 90, 0.05, 0.08);
+    } else if (id === 'grenade') {
+      this.burst(0.3, 380, 60, 0.42, 0.7);
+      this.tone('sawtooth', 110, 35, 0.25, 0.22);
     } else {
       this.burst(0.12, 1900, 280, 0.3, 0.8);
       this.tone('square', 210, 55, 0.09, 0.12);
@@ -2135,16 +2151,30 @@ const baseBlockers = [];
 const baseColliders = [];
 
 // 바닥에 깔 회청색 타일 격자 무늬를 캔버스로 그려 반복 텍스처로 만든다.
-function makeGridTexture() {
+// 스테이지(10웨이브 단위)별 분위기: 이름, 배경·안개 색, 바닥 격자 색, 두 색 조명.
+const THEMES = [
+  { name: '감옥 구역', bg: 0x070a10, floorBg: '#0e1926', floorEdge: 'rgba(56,232,255,.38)', floorLine: 'rgba(56,232,255,.07)', accentA: 0x2fd4e6, accentB: 0xff2d6b },
+  { name: '화염 구역', bg: 0x120805, floorBg: '#21120a', floorEdge: 'rgba(255,150,60,.42)', floorLine: 'rgba(255,150,60,.08)', accentA: 0xff8a2a, accentB: 0xff3b5c },
+  { name: '핵 발전소', bg: 0x06110c, floorBg: '#0c1e17', floorEdge: 'rgba(110,255,170,.4)', floorLine: 'rgba(110,255,170,.07)', accentA: 0x57ffb0, accentB: 0x9a6bff },
+  { name: '무한 구역', bg: 0x0d0715, floorBg: '#170e24', floorEdge: 'rgba(190,130,255,.42)', floorLine: 'rgba(190,130,255,.08)', accentA: 0xc07dff, accentB: 0x38e8ff },
+];
+
+// 웨이브 번호가 속한 스테이지 번호(0부터). 10웨이브마다 다음 스테이지로 넘어간다.
+function stageIndex(wave) {
+  return Math.min(THEMES.length - 1, Math.max(0, Math.floor((wave - 1) / 10)));
+}
+
+// 테마 색을 넣은 바닥 격자 무늬를 캔버스로 그려 반복 텍스처로 만든다.
+function makeGridTexture(theme) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#0e1926';
+  g.fillStyle = theme.floorBg;
   g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = 'rgba(56,232,255,.38)';
+  g.strokeStyle = theme.floorEdge;
   g.lineWidth = 3;
   g.strokeRect(1.5, 1.5, 253, 253);
-  g.strokeStyle = 'rgba(56,232,255,.07)';
+  g.strokeStyle = theme.floorLine;
   g.lineWidth = 1;
   for (let i = 1; i < 4; i++) {
     const p = i * 64;
@@ -2158,14 +2188,38 @@ function makeGridTexture() {
   return t;
 }
 
+// 스테이지별 바닥 텍스처를 한 번만 만들어 두고 다시 쓴다.
+const stageTextures = [];
+function stageTexture(i) {
+  if (!stageTextures[i]) stageTextures[i] = makeGridTexture(THEMES[i]);
+  return stageTextures[i];
+}
+
 // 경기장 바닥: 가로세로 56m(CFG.arena x 2) 평면에 28x28 격자 무늬를 입힌다. 바닥도 탄을 막는다.
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(CFG.arena * 2, CFG.arena * 2),
-  new THREE.MeshLambertMaterial({ map: makeGridTexture() })
+  new THREE.MeshLambertMaterial({ map: stageTexture(0) })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 blockers.push(floor);
+
+// 지금 적용된 스테이지 번호. 같은 스테이지면 색을 다시 칠하지 않는다.
+let curStage = -1;
+
+// 웨이브에 맞는 스테이지 분위기를 적용한다: 배경·안개 색, 바닥 격자, 두 색 조명.
+function applyStageTheme(wave) {
+  const idx = stageIndex(wave);
+  if (idx === curStage) return;
+  curStage = idx;
+  const t = THEMES[idx];
+  scene.background.set(t.bg);
+  scene.fog.color.set(t.bg);
+  floor.material.map = stageTexture(idx);
+  floor.material.needsUpdate = true;
+  accentA.color.set(t.accentA);
+  accentB.color.set(t.accentB);
+}
 
 // 엄폐물과 벽에 쓰는 재질: 어두운 몸통과 위쪽에 빛나는 색 띠.
 const wallMat = new THREE.MeshLambertMaterial({ color: 0x1d2b3c });
@@ -2270,6 +2324,40 @@ const LAYOUTS = [
     [-18, 0, 3, 3, 2.8], [18, 0, 3, 3, 2.8], [0, 0, 6, 1.4, 2.0],
     [-21, -14, 1.4, 10, 2.0], [21, 14, 1.4, 10, 2.0], [-2, -21, 10, 1.4, 2.0], [2, 21, 10, 1.4, 2.0],
   ],
+  [
+    // 나선 미로: 안쪽에서 바깥으로 돌아 나가는 긴 벽
+    [-10, -14, 14, 1.4, 2.2], [4, -20, 1.4, 12, 2.2], [14, -8, 1.4, 16, 2.2], [4, 2, 14, 1.4, 2.2],
+    [-8, 8, 1.4, 12, 2.2], [-18, 16, 10, 1.4, 2.2], [8, 16, 10, 1.4, 2.2], [20, 22, 3, 3, 2.6], [-22, -2, 1.4, 8, 2.0],
+  ],
+  [
+    // 쌍둥이 탑: 마주 보는 두 큰 탑과 가운데 낮은 벽
+    [-14, 0, 6, 6, 3.0], [14, 0, 6, 6, 3.0], [0, -14, 1.4, 10, 2.2], [0, 14, 1.4, 10, 2.2],
+    [-22, -16, 1.4, 8, 2.0], [22, 16, 1.4, 8, 2.0], [-22, 16, 4, 1.4, 2.0], [22, -16, 4, 1.4, 2.0], [0, 0, 4, 1.4, 1.6],
+  ],
+  [
+    // 원형 진지: 가운데를 여덟 조각 벽이 둘러싼다
+    [0, -9, 8, 1.4, 2.0], [8, 0, 1.4, 8, 2.0], [0, 9, 8, 1.4, 2.0], [-8, 0, 1.4, 8, 2.0],
+    [6, -6, 1.4, 5, 2.0], [6, 6, 1.4, 5, 2.0], [-6, -6, 1.4, 5, 2.0], [-6, 6, 1.4, 5, 2.0],
+    [-20, -20, 5, 5, 2.6], [20, 20, 5, 5, 2.6], [20, -20, 5, 5, 2.6], [-20, 20, 5, 5, 2.6],
+  ],
+  [
+    // 다리: 가운데를 길게 가로지르는 좁은 통로와 양옆 엄폐물
+    [-3, 0, 1.4, 26, 2.2], [3, 0, 1.4, 26, 2.2], [-10, -10, 4, 1.4, 2.0], [-10, 10, 4, 1.4, 2.0],
+    [10, -10, 4, 1.4, 2.0], [10, 10, 4, 1.4, 2.0], [-18, -18, 3, 3, 2.4], [18, 18, 3, 3, 2.4],
+    [-18, 18, 3, 3, 2.4], [18, -18, 3, 3, 2.4], [0, -22, 10, 1.4, 2.0], [0, 22, 10, 1.4, 2.0],
+  ],
+  [
+    // 벙커: 두 모서리에 ㄱ자 벙커와 가운데 기둥
+    [-16, -16, 12, 1.4, 2.2], [-16, -10, 1.4, 12, 2.2], [-10, -16, 1.4, 10, 2.2],
+    [16, 16, 12, 1.4, 2.2], [16, 10, 1.4, 12, 2.2], [10, 16, 1.4, 10, 2.2],
+    [-16, 16, 10, 1.4, 2.2], [16, -16, 10, 1.4, 2.2], [0, 0, 5, 5, 2.8], [-22, 0, 3, 3, 2.4], [22, 0, 3, 3, 2.4],
+  ],
+  [
+    // 역 플랫폼: 길게 늘인 승강장 벽과 가운데 기둥
+    [-14, -12, 16, 1.4, 2.0], [-14, 12, 16, 1.4, 2.0], [14, -4, 16, 1.4, 2.0], [14, 16, 10, 1.4, 2.0],
+    [-4, -22, 1.4, 10, 2.0], [4, 22, 1.4, 10, 2.0], [0, 0, 3, 3, 2.8],
+    [-22, -22, 3, 3, 2.6], [22, -22, 3, 3, 2.6], [22, 22, 3, 3, 2.6], [-22, 22, 3, 3, 2.6],
+  ],
 ];
 // 웨이브마다 엄폐물 위 띠 색을 돌려 쓰는 색 목록.
 const LAYOUT_TINT = [0x2fd4e6, 0xff2d6b, 0x8aff5a, 0xffb03c, 0x9a6bff, 0x38ffd0];
@@ -2307,6 +2395,7 @@ function relocate(pos, r) {
 // 이전 엄폐물을 지우고 새로 만들며, 보스 웨이브는 보스 전용 배치와 노란 띠 색을 쓴다.
 // 마지막으로 플레이어와 적이 엄폐물 안에 끼지 않게 빈 자리로 옮긴다.
 function buildArena(wave) {
+  applyStageTheme(wave);
   for (let i = 0; i < coverMeshes.length; i++) {
     const m = coverMeshes[i];
     scene.remove(m);
@@ -2494,14 +2583,74 @@ const gunModels = {};
   railG.position.set(0.01, 0.0, 0.06);
   railG.visible = false;
 
+  // 기관단총: 짧은 총열과 세로로 긴 탄창, 앞 손잡이, 접힌 개머리판.
+  const smgG = new THREE.Group();
+  const mBody = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.26), dark);
+  mBody.position.set(0, 0, -0.02);
+  const mBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.16), light);
+  mBarrel.position.set(0, 0.012, -0.2);
+  const mShroud = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.062, 0.1), dark);
+  mShroud.position.set(0, 0.012, -0.15);
+  const mGrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.13, 0.065), dark);
+  mGrip.position.set(0, -0.095, 0.04);
+  mGrip.rotation.x = 0.28;
+  const mFore = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.11, 0.05), light);
+  mFore.position.set(0, -0.09, -0.12);
+  const mMag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.05), light);
+  mMag.position.set(0, -0.15, -0.03);
+  mMag.rotation.x = -0.06;
+  const mStock = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 0.16), dark);
+  mStock.position.set(0, 0, 0.17);
+  const mGlow = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.12), gunGlow);
+  mGlow.position.set(0.034, 0.032, -0.12);
+  const mGlow2 = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.07), gunGlow);
+  mGlow2.position.set(-0.042, -0.01, 0.02);
+  smgG.add(mBody, mBarrel, mShroud, mGrip, mFore, mMag, mStock, mGlow, mGlow2);
+  const smgMuzzle = new THREE.Object3D();
+  smgMuzzle.position.set(0, 0.012, -0.3);
+  smgG.add(smgMuzzle);
+  smgG.position.set(0.05, 0.03, 0.14);
+  smgG.visible = false;
+
+  // 유탄발사기: 굵고 짧은 총열, 탄통, 넓은 손잡이, 주황 발광 띠.
+  const grenG = new THREE.Group();
+  const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.115, 0.3), dark);
+  gBody.position.set(0, 0, -0.02);
+  const gBarrel = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.3), light);
+  gBarrel.position.set(0, 0.015, -0.28);
+  const gDrum = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.16), dark);
+  gDrum.position.set(0, -0.04, -0.06);
+  const gMouth = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.105, 0.05), light);
+  gMouth.position.set(0, 0.015, -0.43);
+  const gGlowMat = new THREE.MeshBasicMaterial({ color: 0xffb03c });
+  const gBand = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.02, 0.03), gGlowMat);
+  gBand.position.set(0, 0.015, -0.36);
+  const gGrip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.13, 0.07), dark);
+  gGrip.position.set(0, -0.1, 0.08);
+  gGrip.rotation.x = 0.3;
+  const gStock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.09, 0.16), dark);
+  gStock.position.set(0, -0.02, 0.18);
+  const gSight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.06), light);
+  gSight.position.set(0, 0.08, -0.08);
+  const gGlow = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.12), gGlowMat);
+  gGlow.position.set(-0.055, 0.02, -0.05);
+  grenG.add(gBody, gBarrel, gDrum, gMouth, gBand, gGrip, gStock, gSight, gGlow);
+  const grenMuzzle = new THREE.Object3D();
+  grenMuzzle.position.set(0, 0.015, -0.48);
+  grenG.add(grenMuzzle);
+  grenG.position.set(0.03, 0.02, 0.1);
+  grenG.visible = false;
+
   // 총 모델은 한 번에 하나만 보인다. 모두 거치대에 붙여 두고 무기를 고를 때 켜고 끈다.
-  gunRig.add(rifle, pistol, shotgun, flame, railG, knife);
+  gunRig.add(rifle, pistol, shotgun, flame, railG, knife, smgG, grenG);
   gunModels.knife = { group: knife };
   gunModels.rifle = { group: rifle, muzzle: rifleMuzzle };
   gunModels.pistol = { group: pistol, muzzle: pMuzzle };
   gunModels.shotgun = { group: shotgun, muzzle: sMuzzle };
   gunModels.flame = { group: flame, muzzle: fMuzzle };
   gunModels.rail = { group: railG, muzzle: rgMuzzle };
+  gunModels.smg = { group: smgG, muzzle: smgMuzzle };
+  gunModels.grenade = { group: grenG, muzzle: grenMuzzle };
 }
 
 // 총구 화염: 총을 쏠 때 총구에 잠깐 나타나는 빛나는 구. flashTimer가 0이 되면 숨긴다.
@@ -2532,7 +2681,7 @@ const state = {
   totalKills: 0,
   nextPerkAt: 20,
   weapon: 'rifle',
-  stored: { rifle: 30, pistol: 12, shotgun: 7, flame: 0, rail: 0, knife: 1 },
+  stored: { rifle: 30, pistol: 12, shotgun: 7, flame: 0, rail: 0, smg: 0, grenade: 0, knife: 1 },
   ammo: 30,
   reloading: 0,
   reloadTotal: 0,
@@ -2546,6 +2695,8 @@ const state = {
   ended: false,
   flame: false,
   rail: false,
+  smg: false,
+  grenade: false,
   combo: 0,
   comboT: 0,
   c4: 0,
@@ -2586,6 +2737,8 @@ const KEY_ACTIONS = [
   { id: 'w4', n: '화염방사기', def: 'Digit4' },
   { id: 'w5', n: '레일건', def: 'Digit5' },
   { id: 'w6', n: '나이프', def: 'Digit6' },
+  { id: 'w7', n: '기관단총', def: 'Digit7' },
+  { id: 'w8', n: '유탄발사기', def: 'Digit8' },
   { id: 'c4', n: 'C4', def: 'KeyC' },
   { id: 'perks', n: '퍽 보기', def: 'Tab' },
 ];
@@ -2916,7 +3069,7 @@ function renderKeyHelp() {
   if (!isPC) return;
   const K = settings.keys;
   const mv = keyLabel(K.up) + keyLabel(K.left) + keyLabel(K.down) + keyLabel(K.right);
-  const wp = [K.w1, K.w2, K.w3, K.w4, K.w5, K.w6].map(keyLabel).join(' ');
+  const wp = [K.w1, K.w2, K.w3, K.w4, K.w5, K.w6, K.w7, K.w8].map(keyLabel).join(' ');
   dom.hint.textContent = mv + ' 이동 · 마우스 시점 · 좌클릭 사격 · 우클릭 찍기 · 등뒤·불능 좌클릭 암살 · ' + keyLabel(K.reload) + ' 장전 · ' + keyLabel(K.jump) + ' 점프 · ' + wp + ' 무기 · ' + keyLabel(K.switch) + ' 교체 · ' + keyLabel(K.c4) + ' C4 · ' + keyLabel(K.perks) + ' 퍽 · Esc 메뉴';
   if (!dom.keysPC) return;
   dom.keysPC.innerHTML = '';
@@ -3226,7 +3379,7 @@ function checkAch() {
 function saveCode() {
   const lv = [];
   for (const p of PERKS) { const n = perkLevel(p); if (n > 0) lv.push(p.id + n); }
-  const flags = (state.flame ? 'f' : '') + (state.rail ? 'r' : '');
+  const flags = (state.flame ? 'f' : '') + (state.rail ? 'r' : '') + (state.smg ? 's' : '') + (state.grenade ? 'g' : '');
   return [state.wave, state.kills, state.totalKills, state.score, Math.max(1, Math.ceil(state.hp)), lv.join('-')].join('.') + (flags ? '.' + flags : '');
 }
 // 저장 코드와 달성 목록을 넣은 주소(경로와 쿼리)를 만든다.
@@ -3269,7 +3422,7 @@ function decodeSave(raw) {
     }
   }
   const flags = f[6] || '';
-  return { wave, kills, total, score, hp, perks, count, flame: flags.indexOf('f') >= 0, rail: flags.indexOf('r') >= 0 };
+  return { wave, kills, total, score, hp, perks, count, flame: flags.indexOf('f') >= 0, rail: flags.indexOf('r') >= 0, smg: flags.indexOf('s') >= 0, grenade: flags.indexOf('g') >= 0 };
 }
 // 풀어낸 저장 판을 게임에 반영한다: 저장된 퍽 효과를 다시 적용하고,
 // 경기장과 적을 배치하며, 해금한 무기와 탄약을 복원한다.
@@ -3295,8 +3448,10 @@ function applySave(s) {
   } else {
     for (let i = 0; i < 2; i++) spawnEnemy();
   }
+  if (s.smg || s.wave >= 5) { state.smg = true; state.stored.smg = magSize('smg'); }
   if (s.flame) { state.flame = true; state.stored.flame = magSize('flame'); }
   if (s.rail || s.wave >= 26) { state.rail = true; state.stored.rail = magSize('rail'); }
+  if (s.grenade || s.wave >= 15) { state.grenade = true; state.stored.grenade = magSize('grenade'); }
   updateHealth();
   updateStats();
   updateAmmo();
@@ -3369,7 +3524,7 @@ const isDesktop = window.matchMedia('(pointer:fine)').matches;
 
 // 기기에 맞는 시작 안내 문구와 발사 버튼 글자를 고른다.
 dom.hint.textContent = isDesktop
-  ? 'WASD 이동 · 마우스 시점 · 좌클릭 사격 · 우클릭 찍기 · 등뒤·불능 좌클릭 암살 · R 장전 · Space 점프 · 1-6 무기 · Tab 퍽 · C C4 · ESC 메뉴'
+  ? 'WASD 이동 · 마우스 시점 · 좌클릭 사격 · 우클릭 찍기 · 등뒤·불능 좌클릭 암살 · R 장전 · Space 점프 · 1-8 무기 · Tab 퍽 · C C4 · ESC 메뉴'
   : '왼쪽 = 이동 · 오른쪽 = 시점 · 빨간 버튼 = 사격';
 if (isDesktop) dom.startBtn.textContent = '클릭하여 시작';
 dom.asTip.textContent = isDesktop ? '암살 · 좌클릭' : '암살 가능';
@@ -3417,6 +3572,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === K.w4 && !e.repeat) selectWeapon('flame');
   if (e.code === K.w5 && !e.repeat) selectWeapon('rail');
   if (e.code === K.w6 && !e.repeat) selectWeapon('knife');
+  if (e.code === K.w7 && !e.repeat) selectWeapon('smg');
+  if (e.code === K.w8 && !e.repeat) selectWeapon('grenade');
   if (e.code === K.c4 && !e.repeat && state.running) c4Action();
   if (e.code === K.jump && !e.repeat) jump();
   if (e.code === 'Escape' && btnEdit.on) closeBtnEdit(true);
@@ -4143,10 +4300,25 @@ function updateBossBar() {
 // 보스 웨이브면 보스를 부르고, 일반 웨이브면 적 두 마리를 먼저 소환한다.
 function advanceWave() {
   state.wave += 1;
+  const prevStage = stageIndex(state.wave - 1);
   state.kills = 0;
   state.killsToNext = 6 + state.wave * 2;
   state.spawnCd = 1.4;
   state.bossSpawned = false;
+  let gotSmg = false;
+  if (state.wave >= 5 && !state.smg) {
+    // 5웨이브에 도달하면 기관단총을 준다.
+    state.smg = true;
+    state.stored.smg = magSize('smg');
+    gotSmg = true;
+  }
+  let gotGrenade = false;
+  if (state.wave >= 15 && !state.grenade) {
+    // 15웨이브에 도달하면 유탄발사기를 준다.
+    state.grenade = true;
+    state.stored.grenade = magSize('grenade');
+    gotGrenade = true;
+  }
   let gotRail = false;
   if (state.wave >= 25 && !state.rail) {
     // 25웨이브에 도달하면 레일건을 준다.
@@ -4162,8 +4334,14 @@ function advanceWave() {
     audio.sfx('wave', () => audio.tone('sawtooth', 220, 70, 0.5, 0.16));
     return;
   }
-  showBanner(gotRail ? 'WAVE 25 · 레일건 획득 · 5번 무기' : 'WAVE ' + state.wave);
-  if (gotRail) audio.sfx('perk', () => audio.tone('square', 600, 1200, 0.3, 0.1));
+  // 안내 문구: 새 스테이지에 들어가면 스테이지 이름을, 새 무기를 얻으면 그 이름을 덧붙인다.
+  let msg = 'WAVE ' + state.wave;
+  if (stageIndex(state.wave) !== prevStage) msg = 'STAGE ' + (stageIndex(state.wave) + 1) + ' · ' + THEMES[stageIndex(state.wave)].name + ' · ' + msg;
+  if (gotSmg) msg += ' · 기관단총 획득 · 7번 무기';
+  if (gotGrenade) msg += ' · 유탄발사기 획득 · 8번 무기';
+  if (gotRail) msg += ' · 레일건 획득 · 5번 무기';
+  showBanner(msg);
+  if (gotRail || gotSmg || gotGrenade) audio.sfx('perk', () => audio.tone('square', 600, 1200, 0.3, 0.1));
   audio.sfx('wave', () => audio.tone('square', 520, 880, 0.18, 0.09));
   for (let i = 0; i < 2; i++) spawnEnemy();
 }
@@ -4512,6 +4690,23 @@ function fireWeapon() {
   player.yaw += (Math.random() - 0.5) * w.sway;
   recoilKick = w.recoil;
 
+  // 유탄발사기: 총알 대신 포탄을 날린다. 포탄은 무언가에 닿으면 주변에 터진다.
+  if (w.blast) {
+    const gDir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+    const gFrom = gunModels[key].muzzle.getWorldPosition(new THREE.Vector3());
+    const mesh = new THREE.Mesh(grenGeo, grenMat);
+    mesh.position.copy(gFrom);
+    scene.add(mesh);
+    grenades.push({ mesh, vel: gDir.multiplyScalar(36), life: 3, dmg: w.damage * stats.dmg[key], blast: w.blast });
+    muzzleFlash.position.copy(gFrom);
+    muzzleFlash.visible = true;
+    muzzleFlash.scale.setScalar(1.35);
+    flashTimer = 0.07;
+    state.shake = Math.max(state.shake, 0.2);
+    updateAmmo();
+    return;
+  }
+
   const origin = camera.getWorldPosition(tmpVec).clone();
   const base = tmpVec2.set(0, 0, -1).applyQuaternion(camera.quaternion).clone();
   const moving = isMoving();
@@ -4673,8 +4868,10 @@ function jump() {
 function selectWeapon(w) {
   if (!state.running || state.paused) return;
   if (asNow > 0) return;
+  if (w === 'smg' && !state.smg) return;
   if (w === 'flame' && !state.flame) return;
   if (w === 'rail' && !state.rail) return;
+  if (w === 'grenade' && !state.grenade) return;
   if (state.weapon === w) return;
   if (state.plant > 0) cancelPlant();
   state.stored[state.weapon] = state.ammo;
@@ -5278,6 +5475,61 @@ function updateProjectiles(dt) {
   }
 }
 
+/* ---------------- 플레이어 유탄 (유탄발사기) ---------------- */
+// 날아가는 유탄 목록과 그 모양·색.
+const grenades = [];
+const grenGeo = new THREE.SphereGeometry(0.12, 8, 6);
+const grenMat = new THREE.MeshBasicMaterial({ color: 0xffb03c });
+
+// 유탄이 터진다: 충격 구·불꽃·화면 흔들림·폭발음을 만들고,
+// 반지름 blast 안의 적에게 가까울수록 큰 피해(최소 40)를 준다.
+function explodeGrenade(pos, g) {
+  blastMesh.position.copy(pos);
+  blastMesh.visible = true;
+  blastT = 0.45;
+  state.shake = Math.max(state.shake, 0.45);
+  spawnSparks(pos, 0xffb03c, 22, 8);
+  spawnSparks(pos, 0xfff2c0, 12, 11);
+  for (let i = 0; i < 8; i++) {
+    const a = Math.random() * Math.PI * 2;
+    spawnFlame(pos, new THREE.Vector3(Math.cos(a) * 6, 1 + Math.random() * 3, Math.sin(a) * 6), 0.45 + Math.random() * 0.35, 0.35 + Math.random() * 0.2, i % 3);
+  }
+  audio.sfx('c4boom', () => { audio.burst(0.6, 300, 50, 0.42, 0.6); audio.tone('sawtooth', 100, 30, 0.5, 0.2); });
+  const R = g.blast || 6.5;
+  const list = enemies.slice();
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e.alive) continue;
+    const d = Math.hypot(e.group.position.x - pos.x, e.group.position.z - pos.z);
+    if (d < R) { e.src = 'gun'; damageEnemy(e, Math.max(40, g.dmg * (1 - d / R)), false, pos, 'grenade'); }
+  }
+}
+
+// 날아가는 유탄 처리: 조금씩 아래로 떨어지게 날리고, 벽·적·수명에 닿으면 터뜨린다.
+function updateGrenades(dt) {
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const g = grenades[i];
+    g.life -= dt;
+    g.vel.y -= 6 * dt;
+    g.mesh.position.addScaledVector(g.vel, dt);
+    const p = g.mesh.position;
+    let boom = g.life <= 0;
+    if (!boom && pointBlocked(p)) boom = true;
+    if (!boom) {
+      for (const e of enemies) {
+        if (!e.alive) continue;
+        const dx = e.group.position.x - p.x, dz = e.group.position.z - p.z;
+        if (dx * dx + dz * dz < 1.0 && p.y < 2.6) { boom = true; break; }
+      }
+    }
+    if (boom) {
+      scene.remove(g.mesh);
+      grenades.splice(i, 1);
+      explodeGrenade(p.clone(), g);
+    }
+  }
+}
+
 /* ---------------- 회복·장비 아이템 ---------------- */
 // 바닥에 떨어진 아이템(회복약·C4·연료통) 목록.
 const pickups = [];
@@ -5694,6 +5946,7 @@ function tick() {
 
     updateEnemies(dt);
     updateProjectiles(dt);
+    updateGrenades(dt);
     updatePickups(dt);
     updateC4(dt);
     updateDifficulty(dt);
@@ -5743,6 +5996,9 @@ function resetRun() {
   for (let i = 0; i < projectiles.length; i++) scene.remove(projectiles[i].mesh);
   projectiles.length = 0;
 
+  for (let i = 0; i < grenades.length; i++) scene.remove(grenades[i].mesh);
+  grenades.length = 0;
+
   for (let i = 0; i < sparks.length; i++) scene.remove(sparks[i].mesh);
   sparks.length = 0;
 
@@ -5771,9 +6027,9 @@ function resetRun() {
   enemyHitboxes.length = 0;
 
   // 퍽으로 바뀐 능력치와 퍽 레벨을 모두 처음 값으로 되돌린다.
-  stats.dmg.rifle = 1; stats.dmg.pistol = 1; stats.dmg.shotgun = 1; stats.dmg.flame = 1; stats.dmg.rail = 1;
-  stats.rate.rifle = 1; stats.rate.pistol = 1; stats.rate.shotgun = 1; stats.rate.rail = 1;
-  stats.magAdd.rifle = 0; stats.magAdd.pistol = 0; stats.magAdd.shotgun = 0; stats.magAdd.flame = 0; stats.magAdd.rail = 0;
+  stats.dmg.rifle = 1; stats.dmg.pistol = 1; stats.dmg.shotgun = 1; stats.dmg.flame = 1; stats.dmg.rail = 1; stats.dmg.smg = 1; stats.dmg.grenade = 1;
+  stats.rate.rifle = 1; stats.rate.pistol = 1; stats.rate.shotgun = 1; stats.rate.flame = 1; stats.rate.rail = 1; stats.rate.smg = 1; stats.rate.grenade = 1;
+  stats.magAdd.rifle = 0; stats.magAdd.pistol = 0; stats.magAdd.shotgun = 0; stats.magAdd.flame = 0; stats.magAdd.rail = 0; stats.magAdd.smg = 0; stats.magAdd.grenade = 0;
   stats.pelletAdd.shotgun = 0;
   stats.maxHp = 100;
   stats.speed = 1;
@@ -5802,6 +6058,8 @@ function resetRun() {
   state.stored.rifle = magSize('rifle');
   state.stored.pistol = magSize('pistol');
   state.stored.shotgun = magSize('shotgun');
+  state.stored.smg = magSize('smg');
+  state.stored.grenade = magSize('grenade');
   state.ammo = state.stored.rifle;
   state.reloading = 0;
   state.fireCd = 0;
@@ -5813,6 +6071,8 @@ function resetRun() {
   state.ended = false;
   state.flame = false;
   state.rail = false;
+  state.smg = false;
+  state.grenade = false;
   state.combo = 0;
   state.comboT = 0;
   state.c4 = 0;
@@ -5823,6 +6083,8 @@ function resetRun() {
   state.shake = 0;
   state.stored.flame = 0;
   state.stored.rail = 0;
+  state.stored.smg = 0;
+  state.stored.grenade = 0;
   dom.comboBox.classList.remove('on');
   for (const a of dmgDirItems) a.active = false;
   for (const el of dom.dmgArrows) { el.classList.remove('on'); el.style.opacity = '0'; }
@@ -6243,9 +6505,17 @@ renderAch();
 // 브라우저는 플레이어가 마지막으로 연 버전을 기억한다. 해시가 다르면 NEW 표시를 붙인다.
 // 저장 키와 지금 페이지의 버전(빌드할 때 채워진다).
 const VER_KEY = 'neonstrike_ver';
-const APP_VER = 'dd500ee3';
+const APP_VER = '8a03e027';
 // 버전별 업데이트 노트 목록. 최신 버전이 맨 위에 온다.
 const UPDATES = [
+  { v: 'Ver 2.1', d: '2027년 1월 1일', b: [
+    '새 무기: 기관단총 (웨이브 5 획득, PC 7번 키) — 빠른 연사와 42발 탄창',
+    '새 무기: 유탄발사기 (웨이브 15 획득, PC 8번 키) — 맞으면 반경 6.5m 폭발, 탄창 4발',
+    '새 맵 6종 추가 (총 18종): 나선 미로, 쌍둥이 탑, 원형 진지, 다리, 벙커, 역 플랫폼',
+    '스테이지 추가: 1~10 감옥 구역, 11~20 화염 구역, 21~30 핵 발전소, 31+ 무한 구역',
+    '스테이지가 바뀌면 바닥·안개·조명 색이 바뀌고 안내 문구가 뜹니다',
+    '저장 링크에 새 무기 해금 상태도 함께 저장됩니다',
+  ] },
   { v: 'Ver 2.0', d: '2026년 12월 27일', b: [
     '처형(암살) 추가: 나이프를 들고 적 등 뒤에서 좌클릭(모바일은 버튼이 "암살"로 변함)',
     '딸피 불능: 체력 30% 이하 적이 4.2초 동안 숙이고 떨며 멈춤, 어느 방향에서든 처형 가능',
